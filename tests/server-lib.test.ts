@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  countArticleWords,
+  mergeNotesWithOverrides,
+  type EditableNoteItem,
+} from '../src/lib/note-overrides';
+import {
   buildBaiduFallbackNote,
   buildBaiduSign,
   chunkTextForBaidu,
@@ -121,5 +126,56 @@ describe('baidu translate fallback helpers', () => {
     expect(note.markdown).toContain('百度翻译 API');
     expect(note.markdown).toContain('## 原文完整中文翻译');
     expect(note.markdown).toContain('## 个人思考与工程点评（待补充）');
+  });
+});
+
+describe('note overrides & reading stats helpers', () => {
+  it('filters deleted note IDs and applies overrides cleanly', () => {
+    const base: EditableNoteItem[] = [
+      {
+        id: 'n1',
+        title: '旧标题',
+        date: '2026-12-26',
+        type: 'note',
+        maturity: 'seedling',
+        track: 'frontier',
+        labs: ['Anthropic'],
+        tags: ['Agent'],
+        summary: 's1',
+        published: false,
+        body: 'hello',
+      },
+      {
+        id: 'n2',
+        title: '待删除',
+        date: '2026-12-27',
+        type: 'intel',
+        maturity: 'seedling',
+        track: 'frontier',
+        labs: ['Meta'],
+        tags: ['AI'],
+        summary: 's2',
+        published: true,
+        body: 'delete me',
+      },
+    ];
+
+    const merged = mergeNotesWithOverrides(
+      base,
+      {
+        n1: { ...base[0], title: '新标题', published: true },
+      },
+      ['n2']
+    );
+
+    expect(merged.map((n) => n.id)).toEqual(['n1']);
+    expect(merged[0].title).toBe('新标题');
+    expect(merged[0].published).toBe(true);
+  });
+
+  it('estimates CJK and English word count and reading minutes', () => {
+    const stats = countArticleWords('这是一段用于测试中英文混合字数统计的 LLM Agent 架构文本。'.repeat(20));
+    expect(stats.words).toBeGreaterThan(400);
+    expect(stats.minutes).toBeGreaterThanOrEqual(2);
   });
 });

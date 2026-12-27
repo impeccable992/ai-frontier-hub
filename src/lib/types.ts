@@ -152,6 +152,20 @@ export interface InboxItem {
   status: 'unread' | 'promoted' | 'dismissed';
 }
 
+export interface AuthorProfile {
+  name: string;
+  role: string;
+  bio: string;
+  location?: string;
+  focusAreas: string[];
+  links: {
+    github?: string;
+    zhihu?: string;
+    email?: string;
+    website?: string;
+  };
+}
+
 export interface SearchDocument {
   id: string;
   kind: 'note' | 'interview' | 'challenge' | 'skill';

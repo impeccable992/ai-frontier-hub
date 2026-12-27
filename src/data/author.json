@@ -1,0 +1,19 @@
+{
+  "name": "impeccable992",
+  "role": "人工智能硕士 · AI 应用与多智能体架构工程师",
+  "bio": "专注 LLM Agent 系统架构设计、多智能体博弈与动态本体落地。在 Vibe Coding 时代坚持白盒手写核心模块与底层架构复盘，持续追踪中美一线实验室技术边界。",
+  "location": "中国",
+  "focusAreas": [
+    "LLM Agent 架构",
+    "多智能体博弈",
+    "动态本体",
+    "系统架构设计",
+    "大模型推理与 Eval"
+  ],
+  "links": {
+    "github": "https://github.com/impeccable992",
+    "zhihu": "",
+    "email": "",
+    "website": "https://ai-frontier-hub-nine.vercel.app"
+  }
+}

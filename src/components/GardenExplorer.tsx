@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  loadDeletedNoteIds,
   loadNoteOverrides,
+  markNoteDeleted,
   mergeNotesWithOverrides,
   NOTE_OVERRIDES_EVENT,
   saveNoteOverride,
@@ -8,6 +10,7 @@ import {
 } from '../lib/note-overrides';
 import { loadLocalDelta, saveLocalDelta } from '../lib/storage';
 import type { InboxItem, MaturityLevel, NoteType, TrackKey } from '../lib/types';
+import { ConfirmDeleteModal } from './ConfirmDeleteModal';
 import { NoteEditorModal } from './NoteEditorModal';
 import { dispatchHubDeltaUpdated, HUB_DELTA_UPDATED_EVENT } from './SyncControl';
 import { showToast } from './Toast';
@@ -104,6 +107,12 @@ export function GardenExplorer({
   const [liveInboxItems, setLiveInboxItems] = useState<InboxItem[]>(inboxItems);
   const [inboxOverrides, setInboxOverrides] = useState<Record<string, InboxItem['status']>>({});
   const [noteOverrides, setNoteOverrides] = useState<Record<string, EditableNoteItem>>({});
+  const [deletedIds, setDeletedIds] = useState<string[]>([]);
+
+  // Card action states (publish toggle & delete modal)
+  const [publishingId, setPublishingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<EditableNoteItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Server auth & LLM status
   const [serverStatus, setServerStatus] = useState<ServerStatus | null>(null);
@@ -149,6 +158,7 @@ export function GardenExplorer({
     };
     const syncNoteOverrides = () => {
       setNoteOverrides(loadNoteOverrides());
+      setDeletedIds(loadDeletedNoteIds());
     };
 
     syncOverrides();
@@ -168,8 +178,8 @@ export function GardenExplorer({
   }, []);
 
   const mergedNotes = useMemo(
-    () => mergeNotesWithOverrides(notes, noteOverrides),
-    [notes, noteOverrides]
+    () => mergeNotesWithOverrides(notes, noteOverrides, deletedIds),
+    [notes, noteOverrides, deletedIds]
   );
 
   const mergedInbox = useMemo(() => {
@@ -380,6 +390,86 @@ export function GardenExplorer({
     } finally {
       setTranslatingCustom(false);
       setTranslatingId(null);
+    }
+  };
+
+  const handleTogglePublish = async (note: EditableNoteItem) => {
+    const nextPublished = !note.published;
+    setPublishingId(note.id);
+    try {
+      const res = await fetch('/api/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: note.id,
+          title: note.title,
+          date: note.date,
+          type: note.type,
+          maturity: note.maturity,
+          track: note.track,
+          labs: note.labs,
+          tags: note.tags,
+          summary: note.summary,
+          sourceUrl: note.sourceUrl,
+          published: nextPublished,
+          relatedSkills: note.relatedSkills ?? [],
+          body: note.body,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        note?: EditableNoteItem;
+      };
+      if (!res.ok || !data.note) {
+        showToast(data.error ?? '更新博客发布状态失败，请先输入口令解锁', 'error');
+        return;
+      }
+      saveNoteOverride(data.note);
+      setNoteOverrides(loadNoteOverrides());
+      showToast(
+        nextPublished ? '已发布到「个人博客 (/blog)」' : '已从个人博客撤回（仍保留在情报花园）',
+        'success'
+      );
+    } catch {
+      showToast('请求失败，请确认服务端运行正常', 'error');
+    } finally {
+      setPublishingId(null);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await fetch('/api/notes', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: deleteTarget.id }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        storage?: 'local-fs' | 'github';
+      };
+      if (!res.ok) {
+        showToast(data.error ?? '删除失败，请先输入管理员口令解锁', 'error');
+        return;
+      }
+      markNoteDeleted(deleteTarget.id);
+      setNoteOverrides(loadNoteOverrides());
+      setDeletedIds(loadDeletedNoteIds());
+      showToast(
+        data.storage === 'github'
+          ? '已删除并提交至 GitHub（约 30 秒完成重建，当前列表已即时移除）'
+          : '已从本地删除该卡片文章',
+        'success'
+      );
+      setDeleteTarget(null);
+    } catch {
+      showToast('删除请求失败，请检查网络连接', 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -823,10 +913,26 @@ export function GardenExplorer({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <time dateTime={note.date} className="tabular-nums text-[var(--text-muted)]">
                         {note.date}
                       </time>
+                      <button
+                        type="button"
+                        disabled={publishingId === note.id}
+                        onClick={() => void handleTogglePublish(note)}
+                        className={`btn-press rounded-[var(--radius-sm)] border px-2 py-0.5 text-[11px] font-medium disabled:opacity-50 ${
+                          note.published
+                            ? 'border-[var(--status-info)] bg-[var(--status-info-bg)] text-[var(--status-info)]'
+                            : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text)]'
+                        }`}
+                      >
+                        {publishingId === note.id
+                          ? '处理中…'
+                          : note.published
+                            ? '已发博客'
+                            : '发至博客'}
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -836,6 +942,13 @@ export function GardenExplorer({
                         className="btn-press rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text)]"
                       >
                         编辑
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(note)}
+                        className="btn-press rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-muted)] hover:border-[var(--status-danger)] hover:text-[var(--status-danger)]"
+                      >
+                        删除
                       </button>
                     </div>
                   </div>
@@ -918,7 +1031,17 @@ export function GardenExplorer({
         onClose={() => setEditorOpen(false)}
         onSaved={() => {
           setNoteOverrides(loadNoteOverrides());
+          setDeletedIds(loadDeletedNoteIds());
         }}
+      />
+
+      {/* Safe Delete Confirmation Modal */}
+      <ConfirmDeleteModal
+        open={Boolean(deleteTarget)}
+        title={deleteTarget?.title ?? ''}
+        deleting={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => void handleConfirmDelete()}
       />
     </div>
   );

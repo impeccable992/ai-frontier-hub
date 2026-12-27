@@ -1,6 +1,10 @@
 import type { APIRoute } from 'astro';
 import { checkAdminAuth } from '../../lib/server/auth';
-import { saveNoteToRepo, type NoteSavePayload } from '../../lib/server/persistence';
+import {
+  deleteNoteFromRepo,
+  saveNoteToRepo,
+  type NoteSavePayload,
+} from '../../lib/server/persistence';
 import type { MaturityLevel, NoteType, TrackKey } from '../../lib/types';
 
 export const prerender = false;
@@ -115,6 +119,39 @@ export const POST: APIRoute = async ({ request }) => {
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : '保存文章失败。';
+    return jsonResponse({ error: message }, 500);
+  }
+};
+
+export const DELETE: APIRoute = async ({ request }) => {
+  const auth = checkAdminAuth(request);
+  if (!auth.ok) {
+    return jsonResponse({ error: auth.reason ?? '未授权，请先输入管理员口令解锁。' }, 401);
+  }
+
+  let id = '';
+  try {
+    const body = (await request.json()) as { id?: string };
+    id = String(body.id ?? '').trim();
+  } catch {
+    const url = new URL(request.url);
+    id = (url.searchParams.get('id') ?? '').trim();
+  }
+
+  if (!id) {
+    return jsonResponse({ error: '缺少要删除的文章标识（id）。' }, 400);
+  }
+
+  try {
+    const result = await deleteNoteFromRepo(id);
+    return jsonResponse({
+      ok: true,
+      id: result.slug,
+      storage: result.storage,
+      commitUrl: result.commitUrl,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : '删除文章失败。';
     return jsonResponse({ error: message }, 500);
   }
 };

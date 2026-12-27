@@ -1,6 +1,6 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import type { InboxItem, MaturityLevel, NoteType, TrackKey } from '../types';
+import type { AuthorProfile, InboxItem, MaturityLevel, NoteType, TrackKey } from '../types';
 
 export interface NoteSavePayload {
   id?: string;
@@ -217,4 +217,113 @@ export async function saveInboxToRepo(
   } catch {
     return { storage: 'memory-only' };
   }
+}
+
+async function deleteFileFromGithub(
+  repoRelativePath: string,
+  commitMessage: string
+): Promise<string | undefined> {
+  const token = readEnv('GITHUB_TOKEN');
+  const owner = readEnv('GITHUB_OWNER');
+  const repo = readEnv('GITHUB_REPO');
+  const branch = readEnv('GITHUB_BRANCH') || 'main';
+
+  if (!token || !owner || !repo) {
+    throw new Error(
+      '线上环境未配置 GITHUB_TOKEN / GITHUB_OWNER / GITHUB_REPO，无法自动从仓库删除文件。'
+    );
+  }
+
+  const encodedPath = repoRelativePath
+    .split('/')
+    .map((seg) => encodeURIComponent(seg))
+    .join('/');
+  const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${encodedPath}`;
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/vnd.github+json',
+    'Content-Type': 'application/json',
+    'User-Agent': 'ai-frontier-hub',
+  };
+
+  const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, {
+    headers,
+    signal: AbortSignal.timeout(15000),
+  });
+  if (getRes.status === 404) {
+    return undefined;
+  }
+  if (!getRes.ok) {
+    const txt = await getRes.text().catch(() => '');
+    throw new Error(`读取 GitHub 文件状态失败（HTTP ${getRes.status}）：${txt.slice(0, 160)}`);
+  }
+
+  const existing = (await getRes.json()) as { sha?: string };
+  if (!existing.sha) {
+    throw new Error('未能获取目标文件的 GitHub SHA，无法执行删除。');
+  }
+
+  const delRes = await fetch(apiUrl, {
+    method: 'DELETE',
+    headers,
+    body: JSON.stringify({
+      message: commitMessage,
+      sha: existing.sha,
+      branch,
+    }),
+    signal: AbortSignal.timeout(20000),
+  });
+
+  if (!delRes.ok) {
+    const txt = await delRes.text().catch(() => '');
+    throw new Error(`删除 GitHub 仓库文件失败（HTTP ${delRes.status}）：${txt.slice(0, 180)}`);
+  }
+
+  const delData = (await delRes.json()) as { commit?: { html_url?: string } };
+  return delData.commit?.html_url;
+}
+
+export async function deleteNoteFromRepo(rawId: string): Promise<SaveResult> {
+  const slug = sanitizeSlug(rawId);
+  const repoRelativePath = `src/content/notes/${slug}.md`;
+  const mode = getPersistenceMode();
+
+  if (mode === 'github') {
+    const commitUrl = await deleteFileFromGithub(
+      repoRelativePath,
+      `docs(garden): delete note ${slug}`
+    );
+    return { slug, storage: 'github', commitUrl };
+  }
+
+  const filePath = resolve(process.cwd(), 'src/content/notes', `${slug}.md`);
+  try {
+    await unlink(filePath);
+  } catch (err) {
+    const code = (err as { code?: string })?.code;
+    if (code !== 'ENOENT') {
+      throw err;
+    }
+  }
+  return { slug, storage: 'local-fs' };
+}
+
+export async function saveAuthorToRepo(
+  author: AuthorProfile
+): Promise<{ storage: 'local-fs' | 'github'; commitUrl?: string }> {
+  const jsonContent = `${JSON.stringify(author, null, 2)}\n`;
+  const mode = getPersistenceMode();
+
+  if (mode === 'github') {
+    const commitUrl = await commitFileToGithub(
+      'src/data/author.json',
+      jsonContent,
+      'docs(blog): update author profile'
+    );
+    return { storage: 'github', commitUrl };
+  }
+
+  const targetPath = resolve(process.cwd(), 'src/data/author.json');
+  await writeFile(targetPath, jsonContent, 'utf8');
+  return { storage: 'local-fs' };
 }

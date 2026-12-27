@@ -1,0 +1,38 @@
+---
+import { getCollection } from 'astro:content';
+import { PersonalBlogView } from '../../components/PersonalBlogView';
+import authorRaw from '../../data/author.json';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import type { EditableNoteItem } from '../../lib/note-overrides';
+import type { AuthorProfile } from '../../lib/types';
+
+const allNotes = (await getCollection('notes')).sort((a, b) =>
+  b.data.date.localeCompare(a.data.date)
+);
+
+const serializedNotes: EditableNoteItem[] = allNotes.map((entry) => ({
+  id: entry.id,
+  title: entry.data.title,
+  date: entry.data.date,
+  type: entry.data.type,
+  maturity: entry.data.maturity,
+  track: entry.data.track,
+  labs: entry.data.labs,
+  tags: entry.data.tags,
+  summary: entry.data.summary,
+  sourceUrl: entry.data.sourceUrl,
+  published: entry.data.published,
+  relatedSkills: entry.data.relatedSkills ?? [],
+  body: entry.body ?? '',
+}));
+
+const author = authorRaw as AuthorProfile;
+---
+
+<BaseLayout
+  title="个人博客"
+  description={`${author.name} 的 AI 前沿研究与工程架构个人博客`}
+  currentPath="/blog"
+>
+  <PersonalBlogView client:load author={author} notes={serializedNotes} />
+</BaseLayout>
