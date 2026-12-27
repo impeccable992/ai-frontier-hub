@@ -1,0 +1,317 @@
+[
+  {
+    "id": "arch-multi-agent-game-01",
+    "title": "设计支持 50+ 智能体并发博弈与状态回滚的仿真编排系统",
+    "dimension": "architecture",
+    "difficulty": 4,
+    "type": "architecture",
+    "estimatedMinutes": 45,
+    "scenario": "你需要为一个宏观经济与供应链多智能体博弈仿真平台设计后端编排引擎。单次仿真包含 50~200 个异构智能体（供应商、分销商、监管者、投机者），每个回合内智能体同时观察局部世界状态、并行调用大模型做出策略报价与谈判，系统在回合结算后推进世界时钟。由于大模型输出存在偶发幻觉、超时、限流与策略崩溃，平台必须支持确定性重放（Deterministic Replay）以及任意回合快照回滚与分叉推演（What-if Branching）。",
+    "requirements": [
+      "支持 50+ 智能体在同一仿真回合内并发推理，同时避免 LLM API 限流（429）与长尾延迟拖垮整个回合。",
+      "严格隔离私有状态（Hidden State）与公开观测（Public Observation），防止信息泄露或竞态读写。",
+      "设计基于事件溯源（Event Sourcing）与周期性快照（Snapshot）的 Checkpoint 机制，支持回滚到任意 Round-K 并分叉出新分支。",
+      "给出清晰的成本与吞吐控制策略（Prompt Caching、模型分层路由、结构化输出兜底与熔断降级）。"
+    ],
+    "prompts": [
+      {
+        "id": "architecture",
+        "label": "1. 总体分层架构与核心组件边界",
+        "placeholder": "描述 World Engine、Scheduler、Agent Runtime、Message Bus、State Store 之间的职责划分与数据流...",
+        "hint": "重点说明同步回合推进（Barrier Sync）与异步消息传递如何协同，以及为什么这样划边界。"
+      },
+      {
+        "id": "state_rollback",
+        "label": "2. 状态机、并发隔离与 Checkpoint 回滚/分叉设计",
+        "placeholder": "说明 World State Schema、Append-only Event Log、Snapshot 策略、确定性随机种子与分叉 ID 管理...",
+        "hint": "思考如何保证回滚后重跑第 K 轮时，除目标修改变量外其余状态可复现。"
+      },
+      {
+        "id": "concurrency_resilience",
+        "label": "3. 高并发调度、限流背压与故障降级方案",
+        "placeholder": "说明并发度控制（Semaphore/Token Bucket）、长尾超时策略、结构化输出校验失败重试与兜底策略...",
+        "hint": "给出具体参数量级与 SLA 假设，例如单轮超时阈值、最大重试次数、降级到规则策略的条件。"
+      },
+      {
+        "id": "tradeoffs",
+        "label": "4. 关键权衡（Trade-offs）与演进路线",
+        "placeholder": "对比集中式协调器 vs 去中心化 Actor 模型、全量事件重放 vs 增量快照、成本与推理质量的取舍...",
+        "hint": "说明当前方案在 500+ 智能体规模下最先遇到的瓶颈及对应扩容手段。"
+      }
+    ],
+    "rubric": [
+      {
+        "criterion": "系统边界与回合编排清晰度",
+        "weight": 0.3,
+        "description": "组件职责是否解耦，是否清晰解决多智能体同步屏障、局部观测裁剪与消息路由问题，而非停留在抽象画框。"
+      },
+      {
+        "criterion": "状态一致性与回滚/分叉机制深度",
+        "weight": 0.3,
+        "description": "是否给出可落地的 Event Log + Snapshot 数据结构、版本/分支标识、幂等写入与确定性重放设计。"
+      },
+      {
+        "criterion": "并发稳定性与成本工程控制",
+        "weight": 0.2,
+        "description": "是否覆盖限流背压、长尾超时、LLM 幻觉/格式错误降级、Prompt Caching 及模型分层路由策略。"
+      },
+      {
+        "criterion": "架构权衡与瓶颈预判能力",
+        "weight": 0.2,
+        "description": "是否能基于明确量化假设讨论方案短板、扩容瓶颈与备选方案取舍，避免空泛堆砌术语。"
+      }
+    ]
+  },
+  {
+    "id": "arch-dynamic-ontology-02",
+    "title": "面向动态本体的增量演化与冲突消解架构设计",
+    "dimension": "architecture",
+    "difficulty": 4,
+    "type": "architecture",
+    "estimatedMinutes": 45,
+    "scenario": "在企业级情报分析与复杂决策 Agent 系统中，静态知识图谱（Static KG）往往在上线 3 个月后就因业务概念漂移而失效。你正在设计一套「动态本体引擎（Dynamic Ontology Engine）」：多个专职 Agent 在持续消费新文档与多轮博弈交互过程中，会不断提出新实体类型、新关系谓词、属性扩展乃至概念合并/拆分提案。系统需要在不中断线上推理服务的前提下，完成本体 Schema 的增量演化、语义冲突消解与历史实例迁移。",
+    "requirements": [
+      "区分 TBox（本体模式/约束层）与 ABox（实例事实层），设计本体提案从「候选（Candidate）」到「生效（Active）」的生命周期。",
+      "设计多源冲突检测与消解机制：覆盖同义概念分裂、上下位关系循环、基数约束违背与时态事实冲突。",
+      "保证读写一致性与平滑升级：支持 Schema 版本共存、灰度验证（Shadow Graph）以及线上查询的向后兼容。",
+      "给出人机协同（Human-in-the-Loop）的治理边界，明确哪些演化可自动合并，哪些必须进入审批队列。"
+    ],
+    "prompts": [
+      {
+        "id": "ontology_model",
+        "label": "1. 动态本体数据模型与版本化设计",
+        "placeholder": "描述 TBox/ABox 存储结构、Schema Version、置信度、溯源证据链（Provenance）与双时态字段（Valid Time / Transaction Time）...",
+        "hint": "思考如何同时支持图遍历查询与向量语义对齐。"
+      },
+      {
+        "id": "conflict_resolution",
+        "label": "2. 增量抽取与冲突消解流水线",
+        "placeholder": "拆解实体/关系候选生成、语义相似度去重、逻辑一致性校验（SHACL/规则引擎/LLM Judge）与冲突裁决策略...",
+        "hint": "重点区分「软冲突（属性补充/时效更新）」与「硬冲突（互斥关系/循环继承）」。"
+      },
+      {
+        "id": "migration_serving",
+        "label": "3. 线上服务兼容、Shadow 验证与回滚机制",
+        "placeholder": "说明 Schema 变更如何避免破坏正在运行的 Agent 推理查询，如何做双写/视图适配与异常回滚...",
+        "hint": "借鉴数据库在线 DDL（Expand-and-Contract）与编译器类型检查思路。"
+      },
+      {
+        "id": "governance_metrics",
+        "label": "4. 治理阈值、自动化边界与质量指标",
+        "placeholder": "定义哪些变更自动生效、哪些触发人工复核，并给出衡量本体健康度的核心指标（概念碎片率、推理冲突率等）...",
+        "hint": "思考如何防止 Agent 持续制造无意义的碎片化新概念（Ontology Bloat）。"
+      }
+    ],
+    "rubric": [
+      {
+        "criterion": "本体建模严谨性（TBox/ABox 与时态溯源）",
+        "weight": 0.3,
+        "description": "数据模型是否清晰分离模式层与实例层，是否具备版本化、证据溯源与时态演化表达能力。"
+      },
+      {
+        "criterion": "冲突检测与消解机制可落地性",
+        "weight": 0.3,
+        "description": "是否建立了确定性规则校验与语义裁决结合的分层消解管线，而非简单把冲突全部丢给 LLM。"
+      },
+      {
+        "criterion": "在线演化平滑性与兼容性设计",
+        "weight": 0.2,
+        "description": "是否解决多版本共存、查询兼容、灰度验证与回滚问题，确保不中断线上 Agent 服务。"
+      },
+      {
+        "criterion": "防膨胀治理与可观测指标",
+        "weight": 0.2,
+        "description": "是否有明确的自动/人工审批阈值和可量化的本体健康度指标，有效抑制概念漂移与本体膨胀。"
+      }
+    ]
+  },
+  {
+    "id": "code-mini-agent-runtime-03",
+    "title": "反 Vibe Coding 白盒手写：实现支持工具调用、重试与 Checkpoint 恢复的 Mini Agent Executor",
+    "dimension": "coding",
+    "difficulty": 3,
+    "type": "coding",
+    "estimatedMinutes": 50,
+    "scenario": "为了彻底摆脱对 LangGraph / Dify 等黑盒编排框架的依赖，要求你在不引入任何第三方 Agent 框架的前提下，用纯 Python（`asyncio` + `dataclasses`/`pydantic`）手写一个生产可用的最小 Agent 执行引擎（Mini Agent Executor）。它需要驱动「模型思考 → 工具调用 → 观测回填 → 终止判断」的核心循环，并原生具备步数/预算熔断、指数退避重试、工具超时隔离以及基于磁盘 JSON/SQLite 的断点续跑（Checkpoint Resume）能力。",
+    "requirements": [
+      "明确定义核心状态结构 `AgentState`、`StepRecord`、`ToolCall`、`ToolResult` 与 `RunConfig`，拒绝无类型字典乱传。",
+      "手写完整的 ReAct / Tool-Use 主循环，支持单轮并发执行多个独立工具调用（`asyncio.gather` + 异常隔离）。",
+      "区分可重试错误（网络超时、429 限流）与不可重试错误（参数校验失败、权限拒绝），实现带抖动的指数退避与工具结果截断防 Context 爆炸。",
+      "每完成一个原子步骤即持久化 Checkpoint，进程崩溃重启后可通过 `run_id` 精确从上次中断处恢复，且避免重复执行已成功的非幂等工具。"
+    ],
+    "prompts": [
+      {
+        "id": "data_structures",
+        "label": "1. 核心类型与状态机数据结构设计",
+        "placeholder": "写出 AgentState、StepStatus、ToolSpec、Checkpoint 等核心 dataclass/TypedDict 定义及状态转换图...",
+        "hint": "明确区分运行态内存对象与可序列化落盘的 Checkpoint 快照。"
+      },
+      {
+        "id": "core_loop",
+        "label": "2. 核心执行循环（Executor Loop）伪代码/Python 实现",
+        "placeholder": "写出 run(run_id, user_input) 的核心异步循环代码，包含模型调用、工具分发、预算检查与终止条件...",
+        "hint": "确保代码结构清晰可测，模型客户端与工具注册表均通过依赖注入传入。"
+      },
+      {
+        "id": "resilience_checkpoint",
+        "label": "3. 重试、超时隔离、上下文截断与断点恢复逻辑",
+        "placeholder": "写出重试装饰器/辅助函数、Tool 输出截断策略，以及 resume(run_id) 如何防止重复触发副作用工具...",
+        "hint": "重点思考：如果工具已经执行成功但在写 Checkpoint 前进程崩溃，该如何通过幂等键（idempotency_key）规避风险？"
+      },
+      {
+        "id": "testing_strategy",
+        "label": "4. 白盒单元测试与确定性 Mock 设计",
+        "placeholder": "列出至少 5 个关键测试用例（正常多步、工具超时、429 重试成功、超出 max_steps 熔断、崩溃后 resume 恢复）...",
+        "hint": "说明如何用 FakeLLMClient 实现零真实 API 成本的确定性回放测试。"
+      }
+    ],
+    "rubric": [
+      {
+        "criterion": "状态建模与代码工程整洁度",
+        "weight": 0.25,
+        "description": "数据结构是否强类型、职责单一、依赖可注入，避免全局状态和隐式副作用。"
+      },
+      {
+        "criterion": "核心循环与并发工具调用正确性",
+        "weight": 0.3,
+        "description": "ReAct 循环终止条件、最大步数/Token 预算熔断、多工具并发执行与单工具失败隔离是否严谨无死循环。"
+      },
+      {
+        "criterion": "容错重试与 Checkpoint 幂等恢复",
+        "weight": 0.3,
+        "description": "是否正确区分瞬态/永久错误、实现退避与上下文保护，并在断点恢复时处理非幂等工具重复执行隐患。"
+      },
+      {
+        "criterion": "可测试性与边界用例覆盖",
+        "weight": 0.15,
+        "description": "是否设计了确定性 Fake/Mock 抽象并覆盖超时、限流、预算超限、崩溃恢复等关键边界场景。"
+      }
+    ]
+  },
+  {
+    "id": "domain-multi-agent-eval-04",
+    "title": "为多智能体博弈系统设计离线 Eval 评测基准",
+    "dimension": "domain",
+    "difficulty": 4,
+    "type": "domain",
+    "estimatedMinutes": 40,
+    "scenario": "团队正在迭代一个 8 角色多智能体博弈谈判系统（含议价、结盟、信息不对称与欺骗检测）。每次修改 System Prompt、切换底层推理模型（如 Claude 换 DeepSeek-R1）或调整记忆检索策略后，团队只能靠人工肉眼看几局日志凭感觉判断「好像更聪明了」，导致上线后频繁出现策略震荡、群体幻觉放大和 Token 费用暴增。你需要设计一套可自动运行、可回归对比的离线 Eval 评测体系。",
+    "requirements": [
+      "构建多维度指标体系，至少覆盖：博弈收敛性与均衡质量、事实/规则幻觉传播率、角色一致性（Persona Fidelity）、Token 成本与端到端延迟。",
+      "区分确定性校验器（Code/Rule Grader）、LLM-as-a-Judge 与博弈论解析指标（如帕累托效率、纳什偏离度），避免过度依赖单一裁判。",
+      "设计分层测试集（黄金基础场景、对抗注入场景、长程 20+ 轮压力场景）并控制多次采样的方差（pass@k / 多次重复置信区间）。",
+      "建立评测结果到工程迭代的闭环：定义发布门禁（Release Gate）与失败案例自动归因分类法。"
+    ],
+    "prompts": [
+      {
+        "id": "metrics_framework",
+        "label": "1. 多维指标定义与量化公式",
+        "placeholder": "给出博弈质量、幻觉传播率、策略稳定性、单位有效轮次 Token 成本等核心指标的具体计算口径...",
+        "hint": "特别说明「单点幻觉」与「跨智能体幻觉传播（Hallucination Cascade）」如何区分度量。"
+      },
+      {
+        "id": "grader_design",
+        "label": "2. 分层裁判架构（规则裁判 + 博弈求解器 + LLM Judge）",
+        "placeholder": "说明哪些维度用代码硬校验，哪些用 LLM-as-a-Judge，以及如何校准 LLM Judge 的偏置（位置偏置、长度偏置）...",
+        "hint": "结合 Anthropic Eval 最佳实践：优先用确定性断言，LLM Judge 必须有明确 Rubric 与人工黄金样本校准。"
+      },
+      {
+        "id": "dataset_variance",
+        "label": "3. 评测数据集分层与随机性控制",
+        "placeholder": "设计评测集构成、固定对手基准（Anchor Bots）、采样次数与显著性检验方案...",
+        "hint": "在多智能体博弈中，对手策略也在变化，如何避免「两个都在变导致无法归因」？"
+      },
+      {
+        "id": "ci_gate_loop",
+        "label": "4. CI 门禁策略与错误归因飞轮",
+        "placeholder": "定义 Fast Eval（PR 级）与 Full Eval（周级）的成本预算、阻断阈值及 Failure Taxonomy 沉淀机制...",
+        "hint": "估算一次完整评测的 Token 成本与运行时长，给出可执行的工程落地节奏。"
+      }
+    ],
+    "rubric": [
+      {
+        "criterion": "博弈论与多智能体领域指标深度",
+        "weight": 0.3,
+        "description": "指标是否真正抓住多智能体博弈本质（均衡收敛、幻觉级联传播、激励相容），而非套用普通单轮 QA 指标。"
+      },
+      {
+        "criterion": "裁判体系严谨性与防偏置设计",
+        "weight": 0.25,
+        "description": "确定性校验与 LLM Judge 分工是否合理，是否包含 Judge 校准与偏差控制措施。"
+      },
+      {
+        "criterion": "实验对照与方差控制方法论",
+        "weight": 0.25,
+        "description": "是否设计了固定锚点对手、对抗场景与统计显著性控制，确保评测结论可信可复现。"
+      },
+      {
+        "criterion": "工程成本控制与迭代闭环可执行性",
+        "weight": 0.2,
+        "description": "是否给出分层门禁、成本预算估算和失败案例反哺数据集的闭环机制。"
+      }
+    ]
+  },
+  {
+    "id": "frontier-anthropic-vs-cn-oss-05",
+    "title": "Anthropic Agent 工程范式 vs 国产开源推理模型（DeepSeek/Qwen）的长程任务成本与架构权衡",
+    "dimension": "frontier",
+    "difficulty": 3,
+    "type": "frontier",
+    "estimatedMinutes": 35,
+    "scenario": "你负责为一家面向中国及海外企业的复杂研报与代码审计 Agent 产品制定未来 6~12 个月的底层模型与编排技术路线。当前面临两条核心路线的权衡：路线 A 采用 Anthropic（Claude 系列）推崇的「强工具调用 + Prompt Caching + 精简自主循环 + Subagent 隔离」闭源前沿范式；路线 B 采用国产开源推理与通用模型（如 DeepSeek-R1/V3、Qwen3 系列）自建推理集群或低价 API，配合显式工作流编排与多阶段校验。请给出一份面向 CTO 的技术选型与混合路由决策备忘录。",
+    "requirements": [
+      "拆解 Anthropic Agent 工程范式的核心护城河（工具调用遵循度、长上下文注意力保真、Prompt Caching 经济学、自主纠错能力）。",
+      "客观评估国产开源模型（DeepSeek / Qwen）在推理深度、中文场景、私有化合规与单位 Token 成本上的真实优势与隐性工程税。",
+      "针对长程多步任务（15~50 步工具调用），建立单位任务总成本（TCO）与任务成功率（Task Success Rate）的量化对比模型。",
+      "给出可落地的混合架构（Hybrid Routing）方案与未来 6 个月可证伪的观测指标（何时应重仓开源，何时保留闭源主力）。"
+    ],
+    "prompts": [
+      {
+        "id": "paradigm_comparison",
+        "label": "1. 两条路线的本质能力边界与隐性成本对比",
+        "placeholder": "从工具调用稳定性、长程上下文退化、推理 Token 膨胀、自托管运维税等维度做事实级对比...",
+        "hint": "避免只比较官方单价表（$/1M tokens），要算「因为多走弯路/重试/思考链过长导致的有效任务成本」。"
+      },
+      {
+        "id": "tco_model",
+        "label": "2. 长程任务 TCO（总拥有成本）与成功率建模",
+        "placeholder": "设定一个典型 25 步 Agent 任务，对比单次成功率、平均重试次数、Caching 命中率与最终单位成功任务成本...",
+        "hint": "列出清晰的参数假设，展示在什么任务复杂度拐点下，贵模型反而比便宜模型更省钱（或反之）。"
+      },
+      {
+        "id": "hybrid_architecture",
+        "label": "3. 混合路由（Hybrid Routing）与编排架构设计",
+        "placeholder": "设计 Planner / Executor / Verifier / Summarizer 各自匹配哪类模型，以及失败升级（Escalation）策略...",
+        "hint": "思考如何通过统一 Model Gateway 与结构化契约降低对单一模型厂商的锁定风险。"
+      },
+      {
+        "id": "falsifiable_signals",
+        "label": "4. 未来 6 个月动态演进与可证伪观测信号",
+        "placeholder": "列出 3~5 个具体可量化信号，用来判断国产开源模型是否已经跨过长程 Agent 生产拐点...",
+        "hint": "例如：在自建 30 步工具调用内部基准上，开源模型的无人工介入完成率是否逼近闭源旗舰的 95%。"
+      }
+    ],
+    "rubric": [
+      {
+        "criterion": "前沿一手认知准确度",
+        "weight": 0.25,
+        "description": "对 Anthropic 上下文工程/Agent 范式及 DeepSeek/Qwen 推理特性的理解是否贴近真实工程表现，无二手营销口水。"
+      },
+      {
+        "criterion": "长程任务经济学分析深度",
+        "weight": 0.3,
+        "description": "是否穿透 Token 单价表，综合考量推理链膨胀、重试率、Prompt Caching 命中率与运维隐性成本。"
+      },
+      {
+        "criterion": "混合架构与解耦设计实用性",
+        "weight": 0.25,
+        "description": "提出的模型分层路由、降级/升级机制与防厂商锁定设计是否具备清晰工程落地路径。"
+      },
+      {
+        "criterion": "判断前瞻性与可证伪性",
+        "weight": 0.2,
+        "description": "是否给出明确、可量化的未来观测指标和切换触发条件，而非模棱两可的「视情况而定」。"
+      }
+    ]
+  }
+]

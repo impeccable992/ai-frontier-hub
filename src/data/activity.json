@@ -1,0 +1,32 @@
+[
+  {
+    "date": "2026-12-22",
+    "minutes": 35,
+    "mode": "minimal",
+    "note": "精读 Anthropic《Building effective agents》，整理 Workflow 与 Autonomous Agent 选型清单。"
+  },
+  {
+    "date": "2026-12-23",
+    "minutes": 65,
+    "mode": "standard",
+    "note": "梳理中美 8 家一线 AI 实验室技术路线与开源/闭源生态差异，补充一线信源清单。"
+  },
+  {
+    "date": "2026-12-24",
+    "minutes": 50,
+    "mode": "standard",
+    "note": "拆解 Context Engineering 与 Prompt Caching 工程约束，整理高频面试八股题纲。"
+  },
+  {
+    "date": "2026-12-25",
+    "minutes": 95,
+    "mode": "deep",
+    "note": "白盒设计 Mini Agent Runtime 状态机与 Checkpoint 恢复方案，梳理多智能体博弈与动态本体笔记。"
+  },
+  {
+    "date": "2026-12-26",
+    "minutes": 80,
+    "mode": "deep",
+    "note": "完成个人 AI 前沿情报库与能力评测平台首批种子知识资产沉淀与校验。"
+  }
+]

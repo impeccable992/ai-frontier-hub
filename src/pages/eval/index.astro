@@ -1,0 +1,41 @@
+---
+import { EvalCenter } from '../../components/EvalCenter';
+import challengesRaw from '../../data/challenges.json';
+import predictionsRaw from '../../data/predictions.json';
+import profileRaw from '../../data/profile.json';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import type { Challenge, Prediction, ProfileData } from '../../lib/types';
+
+const challenges = challengesRaw as Challenge[];
+const profile = profileRaw as ProfileData;
+const predictions = predictionsRaw as Prediction[];
+---
+
+<BaseLayout
+  title="实战评测"
+  description="AI 系统架构、白盒编码、多智能体博弈与前沿洞察实战评测题库及可证伪前沿预测回溯日志"
+  currentPath="/eval"
+>
+  <div class="space-y-6">
+    <section class="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)] pb-5">
+      <div class="max-w-2xl">
+        <div class="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+          交互式能力评测与认知校准
+        </div>
+        <h1 class="mt-2.5 text-2xl font-semibold tracking-tight text-[var(--text)] sm:text-[28px]">
+          实战评测与前沿预测中心
+        </h1>
+        <p class="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+          通过高密度实战题目输出白盒方案，生成严苛 Rubric Prompt 交由外部大模型评审并回写档案；同步记录可证伪前沿判断，定期回溯校准直觉。
+        </p>
+      </div>
+    </section>
+
+    <EvalCenter
+      client:load
+      challenges={challenges}
+      profile={profile}
+      predictions={predictions}
+    />
+  </div>
+</BaseLayout>

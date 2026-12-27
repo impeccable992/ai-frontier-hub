@@ -1,0 +1,73 @@
+---
+import { getCollection } from 'astro:content';
+import {
+  SkillTreeBoard,
+  type LinkedChallengeMeta,
+  type LinkedInterviewMeta,
+  type LinkedNoteMeta,
+} from '../../components/SkillTreeBoard';
+import challengesRaw from '../../data/challenges.json';
+import interviewRaw from '../../data/interview.json';
+import skillsRaw from '../../data/skills.json';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import type { Challenge, InterviewItem, SkillNode } from '../../lib/types';
+
+const skills = skillsRaw as SkillNode[];
+const challenges = challengesRaw as Challenge[];
+const interviews = interviewRaw as InterviewItem[];
+const notes = await getCollection('notes');
+
+const noteMap: Record<string, LinkedNoteMeta> = {};
+for (const entry of notes) {
+  noteMap[entry.id] = {
+    slug: entry.id,
+    title: entry.data.title,
+  };
+}
+
+const challengeMap: Record<string, LinkedChallengeMeta> = {};
+for (const item of challenges) {
+  challengeMap[item.id] = {
+    id: item.id,
+    title: item.title,
+  };
+}
+
+const interviewMap: Record<string, LinkedInterviewMeta> = {};
+for (const item of interviews) {
+  interviewMap[item.id] = {
+    id: item.id,
+    question: item.question,
+  };
+}
+---
+
+<BaseLayout
+  title="能力图谱"
+  description="四维 L1–L5 交互式能力技能树：追踪核心编码、系统架构、专题深度与前沿判断的阶梯掌握进度"
+  currentPath="/skills"
+>
+  <div class="space-y-6">
+    <section class="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)] pb-5">
+      <div class="max-w-2xl">
+        <div class="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+          四维 L1–L5 能力阶梯 · 反向关联知识与实战
+        </div>
+        <h1 class="mt-2.5 text-2xl font-semibold tracking-tight text-[var(--text)] sm:text-[28px]">
+          四维交互式能力图谱
+        </h1>
+        <p class="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+          围绕核心编码、系统架构、Agent 博弈与动态本体、前沿洞察四大维度拆分 20 个阶梯能力节点，支持本地一键切换掌握状态并反向跳转关联实战题、拆解笔记与高频面试题。
+        </p>
+      </div>
+    </section>
+
+    <SkillTreeBoard
+      client:load
+      skills={skills}
+      noteMap={noteMap}
+      challengeMap={challengeMap}
+      interviewMap={interviewMap}
+    />
+  </div>
+</BaseLayout>

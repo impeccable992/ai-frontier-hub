@@ -1,0 +1,469 @@
+---
+import sourcesRaw from '../../data/sources.json';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import type { SourceConfig, TrackKey } from '../../lib/types';
+
+const sources = sourcesRaw as SourceConfig[];
+
+const TRACK_LABELS: Record<TrackKey, string> = {
+  frontier: '前沿边界',
+  domain: '博弈与本体',
+  architecture: '系统架构',
+  coding: '核心编码',
+};
+
+const SOURCE_TYPE_LABELS: Record<SourceConfig['type'], string> = {
+  rss: 'RSS 自动嗅探',
+  atom: 'Atom 自动嗅探',
+  'github-releases': 'GitHub Release 订阅',
+  blog: '官方博客直读',
+};
+
+const anthropicClassics = [
+  {
+    title: 'Building effective agents',
+    subtitle: 'Workflow 五大编排模式 vs Autonomous Agent 选型铁律',
+    url: 'https://www.anthropic.com/engineering/building-effective-agents',
+    takeaway: '能用确定性流水线与门禁解决的绝不上自主循环；优先保持抽象透明、少框架依赖。',
+  },
+  {
+    title: 'How we built our multi-agent research system',
+    subtitle: 'Lead-Subagent 并行研究架构、Token 经济学与 Eval 实践',
+    url: 'https://www.anthropic.com/engineering/multi-agent-research-system',
+    takeaway: '多智能体真正价值在于上下文隔离与广度并行，但 Token 成本可达单智能体 15 倍。',
+  },
+  {
+    title: 'Introducing Contextual Retrieval',
+    subtitle: '上下文增强切块 + BM25/Dense 混合检索 + Rerank 提效指南',
+    url: 'https://www.anthropic.com/news/contextual-retrieval',
+    takeaway: '在建库前用 Prompt Caching 为每个切片注入文档背景说明，大幅压降检索失败率。',
+  },
+  {
+    title: 'Effective context engineering for AI agents',
+    subtitle: '从 Prompt Engineering 走向注意力预算与上下文工程',
+    url: 'https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents',
+    takeaway: '最小高信号上下文、即时检索（Just-in-Time）、阶段性压缩与结构化外置笔记。',
+  },
+];
+
+const dailyBlocks = [
+  {
+    ratio: '30 分钟 · 输入 (1)',
+    title: '前沿边界与一手信源扫描',
+    detail: '只看中美一线实验室原文、技术报告与核心开源 Release，拒绝二手营销号噪音；有价值的信号先记为「🌱 观察」。',
+    link: '/garden',
+    linkLabel: '前往情报花园',
+  },
+  {
+    ratio: '60 分钟 · 深潜 (2)',
+    title: '白盒手写内功与核心攻坚',
+    detail: '脱离黑盒框架从零手写 Mini Agent Runtime、RAG 评测器或多智能体博弈/动态本体原型，并在实战评测中按 Rubric 量化打分。',
+    link: '/eval',
+    linkLabel: '进入实战评测',
+  },
+  {
+    ratio: '30 分钟 · 输出与巩固 (1)',
+    title: '知识沉淀与闪卡主动回忆',
+    detail: '将当天拆解写入知识花园升级为「🌿 拆解 / 🌳 沉淀」，刷 3~5 道高频面试闪卡并完成当日学习打卡。',
+    link: '/interview',
+    linkLabel: '打开面试闪卡',
+  },
+];
+
+const threeTracks = [
+  {
+    badge: '主线一 · 前沿边界',
+    title: '中美头部实验室路线对比与判断校准',
+    description:
+      '持续追踪 OpenAI、Anthropic、DeepMind、Meta 与 DeepSeek、Qwen、Seed、智谱、Kimi 的技术范式演化，用预测日志持续校准个人行业判断力。',
+    href: '/garden',
+    cta: '浏览前沿情报',
+  },
+  {
+    badge: '主线二 · 领域深潜',
+    title: '多智能体博弈仿真与动态本体演化',
+    description:
+      '深耕信息不对称下的多主体博弈机制、TBox/ABox 分离的动态本体冲突消解，以及神经符号混合约束下的高可靠决策系统。',
+    href: '/skills',
+    cta: '查看能力图谱',
+  },
+  {
+    badge: '主线三 · 架构与内功',
+    title: '系统架构权衡与 From-Scratch 白盒实现',
+    description:
+      '围绕 Python 高并发异步运行时、Prompt Caching、状态机与幂等 Checkpoint 恢复、可观测与 Eval 飞轮，建立不可替代的底层工程肌肉。',
+    href: '/eval',
+    cta: '开始架构挑战',
+  },
+];
+
+const feedEnabledCount = sources.filter((s) => Boolean(s.feedUrl)).length;
+---
+
+<BaseLayout
+  title="学习计划、一手信源与工作流"
+  description="每天 2 小时 1:2:1 学习节奏、15 分钟保底机制、Anthropic 工程经典、中美实验室一手信源雷达与多端同步工作流"
+  currentPath="/plan"
+>
+  <div class="space-y-10">
+    <!-- Page Header -->
+    <section class="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)] pb-5">
+      <div class="max-w-2xl">
+        <div class="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+          <span>长期主义执行系统</span>
+          <span aria-hidden="true" class="text-[var(--border-strong)]">·</span>
+          <span class="tabular-nums">每日 2h 节奏 · {sources.length} 个一手信源</span>
+        </div>
+        <h1 class="mt-2.5 text-2xl font-semibold tracking-tight text-[var(--text)] sm:text-[28px]">
+          学习计划、一手信源与自动化工作流
+        </h1>
+        <p class="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+          用低摩擦的日常节奏对抗「思维惰性」，把前沿信息流稳定转化为个人代码资产、架构直觉与可验证判断力。
+        </p>
+      </div>
+
+      <a
+        href="#sniffer-workflow"
+        class="btn-press inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:border-[var(--border-strong)]"
+      >
+        <span>跳至嗅探与多端同步指南</span>
+        <span aria-hidden="true">↓</span>
+      </a>
+    </section>
+
+    <!-- Section 1: Daily 2h Cadence & 15-min Minimum Guarantee + 3 Tracks -->
+    <section class="space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-semibold tracking-tight text-[var(--text)]">
+            一、每天 2 小时学习节奏（1:2:1）与 15 分钟保底机制
+          </h2>
+          <p class="mt-1 text-xs text-[var(--text-muted)]">
+            输入不过载、动手占大头、输出有闭环；忙碌日靠保底机制守住连续性。
+          </p>
+        </div>
+      </div>
+
+      <div class="grid gap-4 md:grid-cols-3">
+        {
+          dailyBlocks.map((block) => (
+            <div class="surface-card hover-lift flex flex-col justify-between p-5">
+              <div>
+                <span class="tabular-nums inline-flex rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                  {block.ratio}
+                </span>
+                <h3 class="mt-3 text-base font-semibold text-[var(--text)]">{block.title}</h3>
+                <p class="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {block.detail}
+                </p>
+              </div>
+              <div class="mt-4 pt-3 border-t border-[var(--border)]">
+                <a
+                  href={block.link}
+                  class="text-xs font-medium text-[var(--text)] hover:underline"
+                >
+                  {block.linkLabel} →
+                </a>
+              </div>
+            </div>
+          ))
+        }
+      </div>
+
+      <!-- 15-min Minimum Guarantee Callout -->
+      <div class="surface-card border-[var(--border-strong)] bg-[var(--surface-subtle)] p-5">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="max-w-3xl space-y-1.5">
+            <div class="inline-flex items-center gap-2 text-xs font-semibold text-[var(--status-success)]">
+              <span class="h-2 w-2 rounded-full bg-[var(--status-success)]" aria-hidden="true" />
+              <span>15 分钟保底机制（反中断护栏）</span>
+            </div>
+            <p class="text-sm leading-relaxed text-[var(--text)]">
+              遇到高强度加班或精力见底的日子，不追求完整的 2 小时，只需完成以下任意一项即算保底成功：
+              <strong>① 精读 1 条前沿收件箱摘要并做晋升/忽略决策</strong>，或
+              <strong>② 刷 2 道面试闪卡并更新掌握度</strong>，随后回到控制台点击「15 分钟保底打卡」。连续性比单日爆发更重要。
+            </p>
+          </div>
+          <a
+            href="/"
+            class="btn-press shrink-0 rounded-[var(--radius-sm)] bg-[var(--accent)] px-3.5 py-2 text-xs font-medium text-[var(--accent-foreground)]"
+          >
+            回控制台打卡
+          </a>
+        </div>
+      </div>
+
+      <!-- 3 Core Tracks -->
+      <div class="grid gap-4 md:grid-cols-3">
+        {
+          threeTracks.map((track) => (
+            <div class="surface-card p-5 flex flex-col justify-between">
+              <div>
+                <div class="text-[11px] font-semibold text-[var(--text-muted)]">{track.badge}</div>
+                <h3 class="mt-1.5 text-sm font-semibold text-[var(--text)]">{track.title}</h3>
+                <p class="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {track.description}
+                </p>
+              </div>
+              <div class="mt-4">
+                <a
+                  href={track.href}
+                  class="btn-press inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text)] hover:border-[var(--border-strong)]"
+                >
+                  <span>{track.cta}</span>
+                  <span aria-hidden="true">→</span>
+                </a>
+              </div>
+            </div>
+          ))
+        }
+      </div>
+    </section>
+
+    <!-- Section 2: Anthropic Engineering Classics + US/CN Lab Primary Sources -->
+    <section class="space-y-6">
+      <div>
+        <h2 class="text-lg font-semibold tracking-tight text-[var(--text)]">
+          二、Anthropic 工程经典必读与中美实验室一手信源雷达
+        </h2>
+        <p class="mt-1 text-xs text-[var(--text-muted)]">
+          直连一手工程博客与官方 Release，当前共收录 {sources.length} 个核心信源（其中
+          <span class="tabular-nums font-medium text-[var(--text-secondary)]"> {feedEnabledCount} </span>
+          个已接入 RSS/Atom 自动嗅探）。
+        </p>
+      </div>
+
+      <!-- Anthropic Classics Highlight -->
+      <div class="surface-card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+          <div>
+            <span class="rounded-full bg-[var(--status-info-bg)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--status-info)]">
+              Agent 工程必读经典
+            </span>
+            <h3 class="mt-1.5 text-base font-semibold text-[var(--text)]">
+              Anthropic Engineering 四大基石长文
+            </h3>
+          </div>
+          <a
+            href="https://www.anthropic.com/engineering"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn-press inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:border-[var(--border-strong)]"
+          >
+            <span>访问 Anthropic Engineering</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+
+        <div class="grid gap-3 sm:grid-cols-2">
+          {
+            anthropicClassics.map((article) => (
+              <a
+                href={article.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="hover-lift group block rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--bg)] p-4"
+              >
+                <div class="flex items-start justify-between gap-2">
+                  <h4 class="text-sm font-semibold text-[var(--text)] group-hover:underline">
+                    {article.title}
+                  </h4>
+                  <span aria-hidden="true" class="text-xs text-[var(--text-muted)]">
+                    ↗
+                  </span>
+                </div>
+                <div class="mt-1 text-xs font-medium text-[var(--text-secondary)]">
+                  {article.subtitle}
+                </div>
+                <p class="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
+                  {article.takeaway}
+                </p>
+              </a>
+            ))
+          }
+        </div>
+      </div>
+
+      <!-- Primary Sources Grid from sources.json -->
+      <div class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        {
+          sources.map((source) => {
+            const hasFeed = Boolean(source.feedUrl);
+            return (
+              <article class="surface-card hover-lift flex flex-col justify-between p-4">
+                <div>
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text)]">
+                      {source.lab}
+                    </span>
+                    <span
+                      class:list={[
+                        'rounded-full px-2 py-0.5 text-[11px] font-medium',
+                        hasFeed
+                          ? 'bg-[var(--status-success-bg)] text-[var(--status-success)]'
+                          : 'border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--text-muted)]',
+                      ]}
+                    >
+                      {hasFeed ? '自动嗅探已接入' : '人工直读'}
+                    </span>
+                  </div>
+
+                  <h3 class="mt-2.5 text-sm font-semibold text-[var(--text)]">{source.name}</h3>
+                  {source.description && (
+                    <p class="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                      {source.description}
+                    </p>
+                  )}
+                </div>
+
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3 text-[11px]">
+                  <div class="flex items-center gap-1.5 text-[var(--text-muted)]">
+                    <span>{TRACK_LABELS[source.track]}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{SOURCE_TYPE_LABELS[source.type]}</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    {source.feedUrl && (
+                      <a
+                        href={source.feedUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="text-[var(--text-muted)] hover:text-[var(--text)] hover:underline"
+                      >
+                        Feed ↗
+                      </a>
+                    )}
+                    <a
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="font-medium text-[var(--text)] hover:underline"
+                    >
+                      官网 ↗
+                    </a>
+                  </div>
+                </div>
+              </article>
+            );
+          })
+        }
+      </div>
+    </section>
+
+    <!-- Section 3: Sniffer & Multi-Device Sync Workflow Guide -->
+    <section id="sniffer-workflow" class="scroll-mt-20 space-y-5">
+      <div>
+        <h2 class="text-lg font-semibold tracking-tight text-[var(--text)]">
+          三、自动嗅探与多端同步工作流指南
+        </h2>
+        <p class="mt-1 text-xs text-[var(--text-muted)]">
+          纯静态 Git 驱动架构：零数据库运维、零服务器成本，家里深度创作，公司与手机随时阅读与自测。
+        </p>
+      </div>
+
+      <div class="grid gap-4 lg:grid-cols-2">
+        <!-- Local CLI + Cloudflare Pages -->
+        <div class="surface-card p-5 space-y-4">
+          <div class="flex items-center gap-2">
+            <svg
+              aria-hidden="true"
+              class="h-4 w-4 text-[var(--text)]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <polyline points="4 17 10 11 4 5" />
+              <line x1="12" y1="19" x2="20" y2="19" />
+            </svg>
+            <h3 class="text-sm font-semibold text-[var(--text)]">
+              1. 本地 CLI 嗅探、新建笔记与 Cloudflare Pages 自动发布
+            </h3>
+          </div>
+
+          <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+            在家里电脑终端运行以下命令，即可完成一手信源抓取或交互式生成标准 Frontmatter 笔记；推送至 GitHub 主分支后，Cloudflare Pages 约
+            <span class="tabular-nums font-semibold text-[var(--text)]">30 秒</span>
+            自动完成静态构建并同步到公司电脑与手机端：
+          </p>
+
+          <pre class="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 font-mono text-xs leading-relaxed text-[var(--text)]"><code># 1) 抓取配置了 RSS/Atom 的一线实验室最新动态到 src/data/inbox.json
+npm run sniff
+
+# 2) 交互式创建符合 Schema 校验的知识花园笔记（自动写入 src/content/notes/）
+npm run new:note
+
+# 3) 本地校验构建并推送，触发 Cloudflare Pages 自动发布
+npm run build
+git add . &amp;&amp; git commit -m "chore: 更新前沿情报与知识笔记" &amp;&amp; git push</code></pre>
+
+          <div class="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+            <strong class="text-[var(--text)]">多端增量回写方式：</strong>
+            在公司电脑或手机端完成实战评测、能力图谱勾选、面试闪卡自测或打卡后，改动会实时保存在当前浏览器。点击导航栏右上角「<strong>数据同步</strong>」，一键复制或下载合并后的 JSON 覆盖仓库 <code>src/data/</code> 即可长期归档。
+          </div>
+        </div>
+
+        <!-- GitHub Actions + AI Assistant -->
+        <div class="surface-card p-5 space-y-4">
+          <div class="flex items-center gap-2">
+            <svg
+              aria-hidden="true"
+              class="h-4 w-4 text-[var(--text)]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 2v4" />
+              <path d="m16.2 7.8 2.9-2.9" />
+              <path d="M18 12h4" />
+              <path d="m16.2 16.2 2.9 2.9" />
+              <path d="M12 18v4" />
+              <path d="m4.9 19.1 2.9-2.9" />
+              <path d="M2 12h4" />
+              <path d="m4.9 4.9 2.9 2.9" />
+            </svg>
+            <h3 class="text-sm font-semibold text-[var(--text)]">
+              2. GitHub Actions 云端嗅探与自然语言触发 AI 助手
+            </h3>
+          </div>
+
+          <div class="space-y-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+            <div class="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-3.5">
+              <div class="font-semibold text-[var(--text)]">
+                GitHub Actions（<code>.github/workflows/sniff-frontier.yml</code>）
+              </div>
+              <ul class="mt-2 space-y-1.5">
+                <li>
+                  • <strong>手动一键触发</strong>：在 GitHub 仓库的 <em>Actions → 前沿情报自动嗅探</em> 页面点击 <code>Run workflow</code>，云端自动执行 <code>npm run sniff</code> 并仅在有新条目时提交 <code>src/data/inbox.json</code>。
+                </li>
+                <li>
+                  • <strong>每周定时巡航</strong>：默认配置为每周一北京时间 09:00（UTC 01:00）自动运行；如需关闭定时任务，只需注释工作流中的 <code>schedule</code> 配置段。
+                </li>
+                <li>
+                  • <strong>单源容错保障</strong>：单个实验室 Feed 超时或返回非 200 时仅记录警告，绝不中断其他信源抓取，也不会清空已有收件箱数据与人工标记状态。
+                </li>
+              </ul>
+            </div>
+
+            <div class="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-3.5">
+              <div class="font-semibold text-[var(--text)]">自然语言触发 AI 助手协作</div>
+              <p class="mt-1.5">
+                在本地工作区直接对 AI 编程助手说：
+              </p>
+              <ul class="mt-1.5 space-y-1 text-[var(--text)]">
+                <li>「帮我跑一次 <code>npm run sniff</code>，把新抓到的 3 条高价值信号整理成幼苗情报卡」</li>
+                <li>「结合我在 <code>/eval</code> 刚导出的答卷，按 Rubric 给我打分并更新 <code>profile.json</code>」</li>
+                <li>「把这篇草稿润色成可对外发布的 🌳 沉淀博客，检查代码与术语准确性」</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>

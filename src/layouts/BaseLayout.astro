@@ -1,0 +1,71 @@
+---
+import '../styles/global.css';
+import activityRaw from '../data/activity.json';
+import predictionsRaw from '../data/predictions.json';
+import profileRaw from '../data/profile.json';
+import skillsRaw from '../data/skills.json';
+import type { ActivityEntry, Prediction, ProfileData, SkillNode } from '../lib/types';
+import { CommandPalette } from '../components/CommandPalette';
+import Navbar from '../components/Navbar.astro';
+import { ToastViewport } from '../components/Toast';
+
+interface Props {
+  title: string;
+  description?: string;
+  currentPath?: string;
+}
+
+const {
+  title,
+  description = '个人 AI 前沿情报库、数字知识花园与交互式能力评测平台',
+  currentPath = Astro.url.pathname,
+} = Astro.props;
+
+const profile = profileRaw as ProfileData;
+const activity = activityRaw as ActivityEntry[];
+const skills = skillsRaw as SkillNode[];
+const predictions = predictionsRaw as Prediction[];
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <title>{title} · AI 前沿研究台</title>
+    <script is:inline>
+      (function () {
+        try {
+          var saved = localStorage.getItem('ai-frontier-hub:theme');
+          if (saved === 'light' || saved === 'dark') {
+            document.documentElement.setAttribute('data-theme', saved);
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="flex min-h-dvh flex-col bg-[var(--bg)] text-[var(--text)]">
+    <Navbar
+      currentPath={currentPath}
+      profile={profile}
+      activity={activity}
+      skills={skills}
+      predictions={predictions}
+    />
+
+    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+      <slot />
+    </main>
+
+    <footer class="border-t border-[var(--border)] bg-[var(--bg)]">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-[var(--text-muted)] sm:px-6">
+        <span>AI 前沿研究台 · 纯静态本地知识与能力评测工作台</span>
+        <span>按 Ctrl/Cmd + K 快速检索全站内容</span>
+      </div>
+    </footer>
+
+    <CommandPalette client:idle />
+    <ToastViewport client:idle />
+  </body>
+</html>

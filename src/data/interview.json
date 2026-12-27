@@ -1,0 +1,397 @@
+[
+  {
+    "id": "py-01",
+    "category": "python",
+    "frequency": "high",
+    "question": "Python 的 GIL 是什么？在 AI Agent 高并发调用大模型和工具时，asyncio、多线程和多进程该如何选型？",
+    "keyPoints": [
+      "GIL（全局解释器锁）保证同一时刻只有一个线程执行 Python 字节码，限制 CPU 密集型任务的多核并行，但在 I/O 阻塞时会释放。",
+      "LLM API 请求、数据库查询、HTTP 工具调用属于典型的网络 I/O 密集型任务，首选 asyncio 协程单线程高并发，切换开销远低于多线程。",
+      "本地 Embedding 推理、大文档 PDF 解析、图算法计算属于 CPU 密集型任务，应使用 ProcessPoolExecutor 或 C/Rust 扩展（如 NumPy、PyTorch、Rust tokenizer）绕过 GIL。",
+      "Python 3.13+ 引入了实验性 Free-Threaded（无 GIL）模式，但生产生态仍需关注 C 扩展线程安全。"
+    ],
+    "answer": "**核心结论**：AI Agent 服务中 90% 的瓶颈在网络 I/O（LLM 推理等待与外部工具调用），主编排层应采用 `asyncio` 事件循环配合 `Semaphore` 控流；涉及本地 CPU 密集解析或同步阻塞 SDK 时，通过 `asyncio.to_thread` 或进程池隔离，避免卡死事件循环。\n\n**分层选型原则**：\n1. **asyncio（首选）**：单进程内可轻松维护数千个并发 LLM 请求，内存占用极低，配合 `httpx.AsyncClient` 连接池与 `asyncio.TaskGroup` 实现结构化并发。\n2. **多线程（ThreadPoolExecutor）**：适合调用不支持异步的遗留阻塞 I/O 库（如部分同步数据库驱动），在 `asyncio` 中用 `await asyncio.to_thread(fn)` 卸载。\n3. **多进程（ProcessPoolExecutor / 多 Worker）**：适合纯 Python CPU 密集计算（如复杂正则切分、图搜索、自定义仿真物理引擎），或使用 Uvicorn 多 Worker 吃满多核。",
+    "followUps": [
+      "如果在 `async def` 协程里不小心写了 `time.sleep(5)` 或同步 `requests.get()`，会发生什么？如何线上排查事件循环阻塞？",
+      "并发调用 100 个 LLM 工具时，为什么不能直接无脑 `asyncio.gather(*tasks)`？如何做背压与超时隔离？",
+      "Python 3.11 引入的 `asyncio.TaskGroup` 相比 `asyncio.gather` 在异常取消语义上有什么区别？"
+    ],
+    "pitfalls": [
+      "把「Python 有 GIL」等同于「Python 多线程完全没用」，忽略了 I/O 等待和 C 扩展释放 GIL 的事实。",
+      "在异步 Web/Agent 框架中直接调用同步 SDK，导致整个事件循环卡顿、所有并发请求超时。",
+      "不加 `asyncio.Semaphore` 限流直接扇出上百个请求，瞬间触发 LLM 厂商 429 限流或把连接池打爆。"
+    ],
+    "relatedNotes": ["2026-12-26-mini-agent-runtime-from-scratch"]
+  },
+  {
+    "id": "py-02",
+    "category": "python",
+    "frequency": "high",
+    "question": "asyncio 事件循环的底层运行机制是什么？`await` 挂起与恢复、Task 取消（Cancellation）有哪些工程坑？",
+    "keyPoints": [
+      "事件循环基于操作系统 I/O 多路复用（Linux epoll / macOS kqueue / Windows IOCP），维护就绪队列与定时堆。",
+      "`await` 会将当前协程让出控制权给事件循环，并向 Future 注册回调；当底层 socket 可读/可写或定时器到期时，回调将协程重新放回就绪队列。",
+      "Task 取消通过向挂起点注入 `asyncio.CancelledError`（继承自 `BaseException`）实现，清理资源必须放在 `try...finally` 中。",
+      "不要吞掉 `CancelledError` 而不重新抛出，否则会导致父任务或 `asyncio.timeout` 无法正常退出。"
+    ],
+    "answer": "**核心结论**：`asyncio` 是协作式多任务（Cooperative Multitasking），核心是「单线程事件循环 + 非阻塞 I/O 多路复用 + 协程状态机」。只有遇到 `await` 时控制权才会交还循环。\n\n**关键工程细节**：\n1. **Task 生命周期**：用 `asyncio.create_task()` 创建后台任务时必须保留强引用（例如放入 `set` 并挂 `add_done_callback(tasks.discard)`），否则垃圾回收器可能在任务执行中途将其销毁。\n2. **优雅取消**：在流式输出（SSE）客户端断开连接或单步工具超时时，`asyncio.wait_for` / `asyncio.timeout` 会触发 `CancelledError`。若在 `except Exception:` 中不会捕获它（Python 3.8+ 它是 `BaseException`），但若写了裸 `except:` 吞掉异常就会造成协程泄漏。\n3. **保护关键落盘**：如果必须在取消前完成 Checkpoint 写入，可使用 `asyncio.shield()` 保护关键异步操作，但仍需妥善处理外层取消后的清理。",
+    "followUps": [
+      "为什么官方强调不要「fire-and-forget」裸调 `asyncio.create_task()` 而不保存返回值引用？",
+      "在长程 Agent 流式响应中，如何确保用户主动中止时同时取消下游的 LLM HTTP 流和子工具协程？"
+    ],
+    "pitfalls": [
+      "误用 `except BaseException:` 吞掉了 `CancelledError`，导致超时熔断完全失效。",
+      "在协程内反复新建 `httpx.AsyncClient()` 而不是复用长连接池，造成 TLS 握手开销和端口耗尽（TIME_WAIT）。"
+    ],
+    "relatedNotes": ["2026-12-26-mini-agent-runtime-from-scratch"]
+  },
+  {
+    "id": "py-03",
+    "category": "python",
+    "frequency": "medium",
+    "question": "在 AI 工程中，Pydantic v2、dataclass 和 TypedDict 如何选择？如何保证 LLM 结构化输出的强校验与性能？",
+    "keyPoints": [
+      "Pydantic v2 核心由 Rust（pydantic-core）重写，擅长边界反序列化、类型强转、字段约束校验和自动导出 JSON Schema（适配 LLM Tool/Structured Output）。",
+      "标准库 `dataclass(slots=True)` 零外部依赖、实例化和属性访问极快，适合系统内部已信任数据的状态对象（如仿真 WorldState）。",
+      "`TypedDict` 仅做静态类型检查，运行时就是原生 `dict`，零序列化开销，适合轻量状态字典传递。",
+      "LLM 返回 JSON 往往带 markdown 围栏或字段缺失，边界层应统一用 Pydantic `model_validate_json` 校验并结合错误消息反馈重试。"
+    ],
+    "answer": "**核心结论**：遵循「**边界强校验用 Pydantic v2，内部高频状态用 `dataclass(slots=True)`，静态协议标注用 `TypedDict` / `Protocol`**」的分层原则。\n\n**AI 工程实战用法**：\n1. **工具入参 & LLM 输出边界**：使用 Pydantic `BaseModel` 定义工具参数和结构化输出，直接通过 `model_json_schema()` 生成给大模型的 Schema，并在解析失败时把 `ValidationError` 的具体字段错误拼成纠错提示词触发一次轻量修复。\n2. **高频内存状态**：在 50+ 智能体多轮仿真内部，每回合创建成千上万个事件对象，使用 `@dataclass(slots=True, frozen=True)` 可显著减少内存占用并防止意外就地篡改状态。\n3. **依赖解耦**：用 `typing.Protocol` 定义 `LLMClient` 和 `CheckpointStore` 接口，避免测试时必须继承基类。",
+    "followUps": [
+      "`@dataclass(slots=True)` 为什么能省内存？它和普通类 `__dict__` 有什么区别？",
+      "当 Pydantic 校验 LLM 输出失败时，直接把原始异常栈扔给模型重试有什么隐患？应该如何裁剪错误信息？"
+    ],
+    "pitfalls": [
+      "在仿真内核热点循环里到处用 Pydantic 反复序列化/反序列化，白白消耗大量 CPU。",
+      "在 Pydantic 模型或 dataclass 中用可变对象（如 `[]`、`{}`）做默认值而不使用 `Field(default_factory=list)`，引发跨实例状态污染。"
+    ],
+    "relatedNotes": ["2026-12-26-mini-agent-runtime-from-scratch"]
+  },
+  {
+    "id": "py-04",
+    "category": "python",
+    "frequency": "medium",
+    "question": "Python 内存管理机制（引用计数 + 分代 GC）是如何工作的？长驻 AI Agent 服务出现内存泄漏怎么排查？",
+    "keyPoints": [
+      "CPython 以「引用计数」为主（归零立即释放），辅以「分代标记-清除 GC」专门解决循环引用。",
+      "AI 服务常见内存泄漏来源：全局缓存无上限（未设 LRU/TTL）、闭包/回调持有大 Context 对象、未关闭的异步 HTTP 会话、无限增长的对话历史或仿真事件日志。",
+      "线上排查三板斧：`tracemalloc` 对比快照定位分配行、`objgraph` 查找循环引用链、`py-spy` / `memray` 观测原生 C/Rust 扩展堆内存。"
+    ],
+    "answer": "**核心结论**：CPython 内存回收依赖「引用计数即时回收 + 分代 GC 破除循环引用」。但在常驻 Agent 服务里，绝大多数 OOM 并非解释器 bug，而是**逻辑泄漏**（长生命周期容器不断追加短生命周期对象引用）或 **C 扩展内存未释放**。\n\n**常见泄漏场景与治理**：\n1. **会话历史无限膨胀**：每个 `run_id` 的完整 Prompt/Tool 原始返回常驻内存 dict 却不设 LRU 淘汰或 TTL 过期。\n2. **隐藏循环引用**：Agent 节点互相持有回调引用，或者异常对象的 `__traceback__` 帧引用了整个局部变量字典。\n3. **排查流程**：在压测环境开启 `tracemalloc.start(25)`，间隔 10 分钟取两次 `take_snapshot()` 做 `compare_to(..., 'lineno')` 锁定增长最快的分配点；若是 NumPy/FAISS/Tokenizer 等原生堆增长，则使用 `memray` 抓取原生分配火焰图。",
+    "followUps": [
+      "如果一个对象定义了 `__del__` 且存在循环引用，Python GC 会怎么处理？",
+      "为什么有时候 `del big_list` 之后，操作系统 `top` 里看到的进程 RSS 内存并没有立刻下降？"
+    ],
+    "pitfalls": [
+      "以为 `gc.collect()` 能解决所有内存上涨，忽略了真正的问题是全局 dict 仍在强引用对象。",
+      "只看 Python 层对象大小（`sys.getsizeof`），忽略了容器内部元素及底层 C 扩展缓冲区占用。"
+    ],
+    "relatedNotes": ["2026-12-26-mini-agent-runtime-from-scratch"]
+  },
+  {
+    "id": "llm-01",
+    "category": "llm",
+    "frequency": "high",
+    "question": "Transformer 推理的 Prefill 和 Decode 两个阶段有什么本质区别？为什么说 Prefill 是计算受限而 Decode 是显存带宽受限？",
+    "keyPoints": [
+      "Prefill（预填充）一次性并行计算全部输入 Prompt 的 Attention 与 FFN，形成大矩阵乘（GEMM），算术强度高，属于 Compute-bound，决定首字延迟 TTFT。",
+      "Decode（解码）自回归逐 Token 生成，每次前向只处理 1 个新 Token（GEMV），却需要把整个模型权重和历史 KV Cache 从 HBM 显存搬运到计算单元，属于 Memory-Bandwidth-bound，决定生成速度 TPOT/ITL。",
+      "优化手段截然不同：Prefill 侧重 Chunked Prefill、Prefix Caching、FlashAttention；Decode 侧重 Continuous Batching、PagedAttention、GQA/MLA 压缩 KV Cache、投机解码（Speculative Decoding）。"
+    ],
+    "answer": "**核心结论**：Prefill 决定 **TTFT（首字延迟）**，是**算力受限（Compute-bound）**；Decode 决定 **TPOT（每 Token 生成延迟）**，是**显存带宽受限（Memory-bandwidth-bound）**。理解这一点是看懂一切大模型推理优化和成本定价的前提。\n\n**机制拆解**：\n1. **Prefill 阶段**：输入长度为 $S$，计算 $Q, K, V$ 和 MLP 时矩阵维度大，GPU Tensor Core 利用率高，同时把各层 $K, V$ 写入显存形成 KV Cache。\n2. **Decode 阶段**：每生成一个 Token 都要读取几十 GB 的模型参数 + 历史 KV Cache，但只做极少次乘加运算，算术强度远低于 GPU 屋顶线（Roofline）拐点，计算单元大部分时间在「等显存搬数」。\n3. **工程演进**：正因为两者瓶颈相反，现代推理引擎（vLLM / SGLang）引入了 **Chunked Prefill**（避免长 Prefill 饿死正在 Decode 的请求）乃至 **PD 分离（Prefill-Decode Disaggregation）**架构，用不同并行策略分别服务两阶段。",
+    "followUps": [
+      "在 Agent 多轮工具调用场景中，为什么输入 Token 往往远大于输出 Token？这会如何影响 TTFT 和成本？",
+      "增大 Batch Size 为什么能提高 Decode 阶段吞吐量，但到一定程度后为什么单请求延迟又会恶化？"
+    ],
+    "pitfalls": [
+      "把 Prefill 和 Decode 混为一谈，误以为提升 GPU FLOPS 就能线性加速单请求 Decode 生成速度。",
+      "忽略 KV Cache 显存占用随上下文长度线性增长的事实，低估长上下文并发时的显存瓶颈。"
+    ],
+    "relatedNotes": ["2026-12-26-us-cn-frontier-labs-framework"]
+  },
+  {
+    "id": "llm-02",
+    "category": "llm",
+    "frequency": "high",
+    "question": "KV Cache 的原理是什么？MHA、GQA、MQA 与 DeepSeek 的 MLA 是如何一步步压缩 KV Cache 的？Prompt Caching 又为什么对 Agent 至关重要？",
+    "keyPoints": [
+      "KV Cache 缓存历史 Token 在每一层的 Key 和 Value 矩阵，避免自回归生成时重复计算历史注意力，以显存换算力。",
+      "演进路线：MHA（每头独立 KV，显存最大）→ MQA（所有 Q 共享 1 组 KV，省显存但掉点）→ GQA（分组共享 KV，效果与显存折中）→ MLA（DeepSeek 提出的多头潜在注意力，将 KV 低秩压缩为紧凑 Latent 向量缓存，推理时再吸收进权重矩阵）。",
+      "Prompt Caching（Prefix Caching）在请求间复用相同前缀的 KV Cache，可让 Agent 多轮循环的输入成本降低 50%~90%，并大幅缩短 TTFT。",
+      "Agent 工程中要获得高缓存命中率，必须保持「System Prompt + Tool 定义 + 静态参考资料」前缀严格稳定，动态时间戳或易变状态只能放在尾部。"
+    ],
+    "answer": "**核心结论**：KV Cache 决定了大模型长上下文推理的显存上限与成本下限；从 GQA 到 DeepSeek 的 **MLA** 是算法层压缩，而 **Prompt Caching** 是系统层跨请求复用，两者共同决定了长程 Agent 的单位任务经济学。\n\n**架构压缩对比**：\n1. **MHA → GQA**：LLaMA-3 / Qwen 等主流模型采用 GQA，将 $N_h$ 个 Query 头分成 $G$ 组共享 KV，显存立减 $N_h/G$ 倍。\n2. **DeepSeek MLA**：不直接缓存高维 $K, V$，而是把输入隐状态投影到一个极低维度的联合压缩向量 $c_t^{KV}$ 存入显存，结合解耦 RoPE（Decoupled RoPE）与矩阵吸收技巧，在保持接近甚至超过 MHA 表达能力的同时，将 KV Cache 体积压缩了 90% 以上。\n3. **Agent 中的 Prompt Caching 铁律**：Anthropic 和 OpenAI/DeepSeek 均按前缀精确匹配命中缓存。一旦你在 System Prompt 顶部插入 `当前时间：2026-12-26 14:32:05` 或随机打乱工具列表顺序，整段前缀缓存就会瞬间失效（Cache Miss），直接导致多轮 Agent 账单暴涨数倍。",
+    "followUps": [
+      "为什么在 Agent 运行中途动态增删 Tool 定义会导致 Prompt Cache 击穿？有什么折中方案？",
+      "PagedAttention（vLLM）解决的是 KV Cache 的什么问题？它和操作系统虚拟内存分页的类比点在哪里？"
+    ],
+    "pitfalls": [
+      "误以为 KV Cache 存的是 Query、Key、Value 三者（实际只存 K 和 V，不需要存历史 Q）。",
+      "在多轮 Agent 中频繁修改历史消息中间内容（而非仅在末尾追加），导致每轮都无法命中 Prefix Cache。"
+    ],
+    "relatedNotes": ["2026-12-26-us-cn-frontier-labs-framework", "2026-12-26-mini-agent-runtime-from-scratch"]
+  },
+  {
+    "id": "llm-03",
+    "category": "llm",
+    "frequency": "high",
+    "question": "生产级 RAG 为什么经常「查不准、答不对」？如何结合 Contextual Retrieval、混合检索（BM25 + Dense）与 Rerank 做系统性优化？",
+    "keyPoints": [
+      "传统 RAG 失效的四大根因：切块破坏上下文语境（失语 chunk）、纯向量检索对专有名词/型号/代码精确匹配弱、Top-K 噪声淹没注意力、缺少检索与生成分离评测。",
+      "Anthropic 提出的 Contextual Retrieval 在建库前为每个 Chunk 补充简短的文档级背景说明（利用 Prompt Caching 摊薄离线成本），配合 BM25 + Embedding 混合检索与 RRF 融合，显著降低检索失败率。",
+      "两阶段架构：粗排（BM25 + Dense 召回 Top-50）→ 精排（Cross-Encoder Reranker 压到 Top-5~8），在召回率与上下文信噪比之间取得平衡。",
+      "评测必须拆开：检索层看 Recall@K / MRR / NDCG，生成层看 Faithfulness（忠实度）与 Answer Relevance。"
+    ],
+    "answer": "**核心结论**：RAG 的本质不是「把文档切碎塞进向量库」，而是**面向大模型注意力预算的信息检索工程**。80% 的线上 Bad Case 源于「召回阶段丢失上下文」而非模型本身笨。\n\n**端到端优化方案**：\n1. **索引与切块阶段**：按文档语义结构（标题/段落/代码块）切分，避免机械按字符硬截断；采用 Anthropic **Contextual Retrieval** 思路，为每个切片注入所属文档标题、章节与时间范围前缀，消除指代不明（例如原文只写「该方案同比下降 12%」，补全后明确是哪家公司哪一季度）。\n2. **混合检索与融合**：Dense Embedding 擅长语义泛化，BM25 擅长精准命中专有名词、报错码、函数名与版本号；使用 **RRF（Reciprocal Rank Fusion）**融合两路排序，避免分数尺度不一致。\n3. **精排与动态策略**：引入 Cross-Encoder Rerank 过滤高相似度低相关性噪声；对于复杂多跳问题，引入 Query Rewrite / HyDE 或让 Agent 自主发起多轮 Just-in-Time 检索。",
+    "followUps": [
+      "既然大模型上下文窗口已经到了 1M~2M Token，RAG 还有必要存在吗？两者边界在哪里？",
+      "Contextual Retrieval 在百万级文档库建索引时，离线 LLM 成本怎么压下来？"
+    ],
+    "pitfalls": [
+      "不做检索召回率（Recall@K）单独评测，召回漏了却拼命改生成 Prompt。",
+      "为了怕漏信息把 Top-30 全部塞进上下文，导致「Lost in the Middle」与推理成本飙升。"
+    ],
+    "relatedNotes": ["2026-12-26-us-cn-frontier-labs-framework"]
+  },
+  {
+    "id": "llm-04",
+    "category": "llm",
+    "frequency": "high",
+    "question": "SFT、DPO、PPO 和 DeepSeek 的 GRPO 在大模型后训练中各自解决什么问题？为什么可验证奖励（RLVR）引爆了推理模型？",
+    "keyPoints": [
+      "SFT（监督微调）教会模型指令格式与基础风格，但受限于人工标注上限且容易死记硬背（模仿而非泛化）。",
+      "PPO 需要额外维护与策略模型同等规模的 Value/Critic 模型和 Reward 模型，显存开销极大且超参脆弱；DPO 省去了显式奖励模型，直接基于偏好对优化，但属于离线策略（Off-policy），在复杂推理上容易分布偏移。",
+      "GRPO（Group Relative Policy Optimization）去掉了 Critic 模型，对同一 Prompt 采样一组输出，用组内奖励的均值和标准差直接计算相对优势（Advantage），大幅降低显存与训练复杂度。",
+      "RLVR（基于可验证奖励的强化学习，如数学答案校验、代码单元测试通过率）避免了人类偏好 Reward Model 被 Reward Hacking 钻空子，使模型通过 Test-Time Compute 自主涌现出反思、回溯与验证能力。"
+    ],
+    "answer": "**核心结论**：从 SFT → RLHF（PPO/DPO）→ **RLVR（GRPO）**，后训练范式正从「拟合人类偏好」走向「在可自动验证的环境中通过大规模试错涌现推理策略」。\n\n**核心对比**：\n1. **SFT**：冷启动必需品，赋予模型基本对话与思维链格式，但难以超越标注者水平。\n2. **PPO vs DPO**：PPO 是 On-policy 强化学习，探索上限高但工程极重（Actor + Critic + Ref + RM 四个模型）；DPO 数学优雅、训练稳定，适合对齐风格与安全性，但缺乏在线试错探索。\n3. **GRPO + RLVR**：DeepSeek-R1 证明，在数学、代码、逻辑等具备客观确定性裁判（Verifier）的领域，用 GRPO 替代 PPO 的 Critic，直接按「最终答案正确性 + 格式规范」给分，模型会自发学会延长思考链、自我验算和推翻错误假设。\n4. **局限性**：在开放创意、复杂架构权衡等**缺乏廉价自动裁判**的领域，RLVR 仍难以直接套用，需要 Rubric/Process Reward 或合成评测环境来补齐。",
+    "followUps": [
+      "GRPO 采样组大小 $G$ 设太小或太大各有什么问题？如果整组输出全对或全错（方差为 0）会发生什么？",
+      "什么是 Reward Hacking？在代码生成 RL 训练中模型可能会怎样「作弊」通过单元测试？"
+    ],
+    "pitfalls": [
+      "误以为 DPO 在所有场景下都全面取代了在线强化学习（On-policy RL）。",
+      "混淆 Pre-training Scaling 与 Test-Time Compute Scaling，未能说明 RLVR 依赖「可验证环境」这一前提。"
+    ],
+    "relatedNotes": ["2026-12-26-us-cn-frontier-labs-framework"]
+  },
+  {
+    "id": "llm-05",
+    "category": "llm",
+    "frequency": "medium",
+    "question": "长上下文「大海捞针（NIAH）」跑分很高，为什么真实长程 Agent 任务依然会出现注意力退化（Context Rot）？如何缓解？",
+    "keyPoints": [
+      "NIAH 测的是单一显式事实的浅层检索，而真实 Agent 需要跨多处分散信息做多步逻辑推理、排除过时历史和抵御干扰项。",
+      "随着上下文增长，Softmax 注意力权重被海量无关日志和早期试错记录稀释，产生 Context Rot（上下文腐化）与 Lost in the Middle 效应。",
+      "缓解核心不是一味换更大窗口模型，而是做 Context Engineering：工具输出按需截断、阶段性结构化摘要（Compaction）、外置状态文件/笔记、用 Subagent 隔离探索过程只回传精炼结论。"
+    ],
+    "answer": "**核心结论**：标称 200K/1M 的上下文窗口是「物理容量」，而非「有效推理容量」。真实长程任务中的核心敌人是**低信噪比的历史污染（Context Rot）**。\n\n**为什么 NIAH 跑分具有误导性**：\n1. 真实 Agent 执行 20 步后，上下文里充斥着大量失败的工具报错、冗长的 HTML/JSON 原始响应以及已被推翻的旧计划。模型很难像人类一样「彻底忘记错误尝试」，容易被早期错误锚定。\n2. 多步推理要求同时关联分散在 5~10 处文档中的约束条件，注意力熵升高后漏看约束的概率急剧上升。\n\n**工程治理四件套**：\n1. **工具返回即裁剪**：大输出只返回前 N 行或结构化摘要，完整内容写入临时文件按需读取。\n2. **阶段性 Compaction**：在上下文超过阈值（如 60% 预算）时，将已完成的探索轨迹压缩为结构化决策与当前待办状态。\n3. **Subagent 隔离**：将高噪声的源码检索、网页浏览交给子智能体在独立上下文中完成，主控 Agent 只接收精炼后的结构化报告。\n4. **关键约束置底/重申**：将当前任务目标与硬性约束放在近期上下文位置，对抗注意力衰减。",
+    "followUps": [
+      "做上下文摘要压缩（Compaction）时，最容易丢失哪类关键信息？如何设计防信息丢失的摘要模板？",
+      "为什么 Anthropic 强调「用最小高信号 Token 集合」而不是把所有背景资料一股脑塞进 System Prompt？"
+    ],
+    "pitfalls": [
+      "盲信厂商宣传的 1M Context 基准，把整个代码仓库或全部历史日志直接拼进 Prompt。",
+      "把上下文压缩做成无结构自由文本总结，结果把关键文件路径、报错行号和 ID 全丢了。"
+    ],
+    "relatedNotes": ["2026-12-26-us-cn-frontier-labs-framework", "2026-12-26-meta-openai-2027-self-improvement"]
+  },
+  {
+    "id": "agent-01",
+    "category": "agent",
+    "frequency": "high",
+    "question": "什么时候该用确定性 Workflow，什么时候才该用 Autonomous Agent？请结合 Anthropic《Building effective agents》的五种编排模式作答。",
+    "keyPoints": [
+      "核心判断原则：优先用最简单、最可预测的方案；只有在任务步骤数量无法提前确定、且需要模型根据环境反馈动态探索时，才引入开放式 Autonomous Agent。",
+      "Workflow 的五种经典模式：Prompt Chaining（串行流水线）、Routing（意图路由）、Parallelization（并行分段/投票）、Orchestrator-Workers（动态拆解派发）、Evaluator-Optimizer（生成-评审迭代环）。",
+      "Autonomous Agent 的本质是「LLM 在循环中自主选择工具并消化环境观测」，灵活性最高，但成本、延迟、错误累积和不可预测性也成倍上升。",
+      "生产系统往往是混合形态：外层用确定性状态机守住业务边界与审批门禁，局部探索环节交给受预算约束的 Agent 循环。"
+    ],
+    "answer": "**核心结论**：不要为了「看起来像 Agent」而把本可以用确定性代码或固定流水线解决的问题塞进自主循环。**可控性、成本和延迟永远是生产系统的第一优先级**。\n\n**选型决策树**：\n1. **流程固定、边界清晰** → 用 **Prompt Chaining** 或 **Routing**（例如：客服分类路由、固定模板周报生成），可在每步插入确定性代码校验（Gate）。\n2. **子任务独立或需提升置信度** → 用 **Parallelization**（Sectioning 并行处理多章节，或 Voting 多数投票做安全审核）。\n3. **子任务数量动态变化但目标明确** → 用 **Orchestrator-Workers**（例如：多文件代码重构，主控先识别涉及文件再并行派发修改）。\n4. **存在明确评判标准可迭代打磨** → 用 **Evaluator-Optimizer**（例如：翻译润色、SQL 生成+执行报错自修复）。\n5. **开放探索、路径不可预知** → 才使用 **Autonomous Agent**，且必须配套 `max_steps`、Token 预算上限、沙箱隔离与人类审批检查点。",
+    "followUps": [
+      "你们业务里有没有把 Autonomous Agent 退化成 Workflow 后效果反而更好的真实或假设案例？",
+      "在 Evaluator-Optimizer 模式中，如何防止模型陷入「改来改去始终不收敛」的死循环？"
+    ],
+    "pitfalls": [
+      "一上来就引入重型多智能体框架，把一个 3 步 Prompt Chain 包装成 5 个互相聊天的 Agent，结果延迟翻 5 倍、错误率更高。",
+      "给 Autonomous Agent 开放高危写工具却没有步数上限和人类确认（HITL）护栏。"
+    ],
+    "relatedNotes": ["2026-12-26-us-cn-frontier-labs-framework", "2026-12-26-mini-agent-runtime-from-scratch"]
+  },
+  {
+    "id": "agent-02",
+    "category": "agent",
+    "frequency": "high",
+    "question": "什么是 Context Engineering？它和传统的 Prompt Engineering 有什么本质区别？Agent 记忆系统应如何分层设计？",
+    "keyPoints": [
+      "Prompt Engineering 聚焦于单次调用的指令措辞优化；Context Engineering 聚焦于整个多轮生命周期中「每一步究竟该把哪些信息放入有限上下文窗口」的动态编排。",
+      "Context Engineering 包含四大支柱：精选系统指令与工具集、Just-in-Time 按需检索、历史轨迹压缩（Compaction）、结构化外置记忆与 Subagent 隔离。",
+      "Agent 记忆经典三分层：Working Memory（当前上下文窗口内的短期状态）、Episodic Memory（过往任务轨迹与成败经验，按场景检索）、Semantic Memory（提炼后的用户偏好、领域知识与动态本体）。",
+      "记忆写入必须做冲突消解与遗忘衰减，否则陈旧或错误记忆会永久毒化后续推理。"
+    ],
+    "answer": "**核心结论**：当任务从单轮对话演进到 30 步长程 Agent，决定上限的不再是「怎么把一句话写漂亮」，而是**如何在有限的注意力预算内，让每一步推理都只看到最高信噪比的上下文**——这就是 Context Engineering。\n\n**记忆分层架构设计**：\n1. **工作记忆（Working Memory）**：当前运行态上下文，严格控制长度，只保留活跃目标、最近关键观测与压缩后的阶段性进度。\n2. **情景记忆（Episodic Memory）**：记录历史任务的「情境 → 采取动作 → 结果反馈」，类似案例库（Few-shot 动态召回），帮助 Agent 避开踩过的坑。\n3. **语义记忆（Semantic Memory）**：结构化的实体、关系、用户偏好与领域规则（可由向量库 + 知识图谱/动态本体承载），强调版本化、置信度与时效过期机制。\n\n**关键工程实践**：参考 Anthropic 实践，给 Agent 提供类似 `NOTES.md` / 结构化 Scratchpad 工具，让模型主动把关键中间结论写到外部存储，必要时再读取，比被动依赖超长对话历史可靠得多。",
+    "followUps": [
+      "如果 Agent 在第 3 轮记错了用户的一个偏好并写入了长期记忆，后续如何发现并纠正这条「毒化记忆」？",
+      "工具定义（Tool Schemas）本身也会消耗大量上下文并分散注意力，当系统有 50+ 个工具时怎么做动态加载？"
+    ],
+    "pitfalls": [
+      "把所有历史聊天记录无差别塞进向量库就号称做了「长期记忆」，检索出一堆过时噪音干扰当前决策。",
+      "只关注记忆「怎么存、怎么查」，完全不设计记忆的更新覆盖、冲突消解和 TTL 遗忘机制。"
+    ],
+    "relatedNotes": ["2026-12-26-us-cn-frontier-labs-framework", "2026-12-26-multi-agent-game-dynamic-ontology"]
+  },
+  {
+    "id": "agent-03",
+    "category": "agent",
+    "frequency": "high",
+    "question": "多智能体（Multi-Agent）系统相比单智能体有哪些真实收益与隐性代价？如何防止群体幻觉传播与协同死锁？",
+    "keyPoints": [
+      "真实收益不在「拟人化角色扮演」，而在三点：上下文隔离（防 Context Rot）、并行探索提速、以及异构模型/权限边界解耦。",
+      "隐性代价极大：Token 消耗通常是单智能体的 4~15 倍（Anthropic 研究系统实测约 15 倍）、跨 Agent 通信信息折损、错误级联放大（Hallucination Cascade）与协调开销。",
+      "防幻觉传播机制：强制证据溯源（Claim + Citation/Tool Output ID）、引入独立 Verifier/Critic 角色做确定性校验、禁止无约束自由闲聊。",
+      "防死锁与震荡：使用显式状态机/回合上限、单向有向无环交接（或受控最大协商轮次）与明确仲裁者（Arbitrator）。"
+    ],
+    "answer": "**核心结论**：多智能体的第一性原理是**「上下文隔离 + 并行吞吐 + 权限/职责边界」**，而不是让几个 LLM 互相客套开会。如果单个 Agent 加清晰工具就能搞定，绝不要拆成多智能体。\n\n**典型适用与反模式**：\n- **高价值场景**：广度研究（Lead Agent 拆解 5 个子方向并行派发 Subagent 各自独立检索，再汇总）、博弈仿真（信息不对称下的独立决策实体）、生成与独立审计分离。\n- **典型反模式**：把强依赖共享上下文的代码编写拆成「产品经理/架构师/程序员/测试」四个人互相传话，导致信息严重失真、Token 翻倍。\n\n**控制幻觉传播与死锁的工程手段**：\n1. **契约化通信**：Agent 间传递结构化 JSON 协议而非散文，关键事实必须附带来源指针（Source ID / Tool Trace ID）。\n2. **独立验证门禁**：下游 Agent 或 Orchestrator 在采纳上游结论前，对关键断言执行规则校验或独立检索复核。\n3. **硬性收敛护栏**：在博弈或协商协议中设置最大回合数、超时默认动作（Fallback Action）与裁决规则，彻底杜绝无限扯皮。",
+    "followUps": [
+      "Anthropic 在《Multi-agent research system》中提到多智能体消耗了约 15 倍 Token，什么业务场景下这种成本才算划算？",
+      "在多智能体博弈仿真中，如何严格保证 Agent A 看不到 Agent B 的私有状态（Hidden State）？"
+    ],
+    "pitfalls": [
+      "以为给不同 Prompt 贴上「CEO」「CTO」人设就能自动提升推理能力。",
+      "忽视跨 Agent 交接时的上下文丢失问题（子智能体不了解全貌，主控又不知道子智能体踩过的坑）。"
+    ],
+    "relatedNotes": ["2026-12-26-us-cn-frontier-labs-framework", "2026-12-26-multi-agent-game-dynamic-ontology"]
+  },
+  {
+    "id": "agent-04",
+    "category": "agent",
+    "frequency": "high",
+    "question": "如何从零设计一个生产可用的 Agent 状态机与 Checkpoint 断点恢复机制？如何避免崩溃恢复时重复执行非幂等工具？",
+    "keyPoints": [
+      "核心思想是将 Agent 执行抽象为显式有限状态机（Init → Planning → ToolDispatch → Observing → Completed / Failed / Suspended），每步状态变更原子持久化。",
+      "Checkpoint 至少包含：`run_id`、`step_index`、`messages`（或事件流指针）、`pending_tool_calls`、`completed_tool_results`、`token_usage` 与 `status`。",
+      "防重复执行非幂等工具（如发邮件、扣款、写库）的关键：在调用工具前先生成确定性 `idempotency_key = hash(run_id, step_index, tool_call_id)` 并落盘状态为 `IN_FLIGHT`，下游工具或网关按幂等键去重。",
+      "对于高风险不可逆副作用，采用「两阶段确认 / Human-in-the-Loop 中断恢复（Interrupt & Resume）」，在工具执行前挂起状态机等待人工批准。"
+    ],
+    "answer": "**核心结论**：可靠的 Agent 执行引擎本质上是一个**轻量级持久化工作流引擎（Durable Execution）**。脱离框架手写的核心在于「**状态显式化、步骤原子化、副作用幂等化**」。\n\n**崩溃恢复中的经典竞态难题**：\n假设步骤 `step=3` 调用了一个写库工具 `create_order`，工具已经成功执行，但在写入 Checkpoint 前进程被 OOM Kill。重启恢复时，如果不做处理，Executor 会重新执行 `step=3` 导致重复下单。\n\n**三层防线解决方案**：\n1. **工具分类标注**：在 `ToolSpec` 中显式声明 `side_effect: 'read' | 'idempotent_write' | 'non_idempotent_write'`。\n2. **幂等键穿透（Idempotency Key）**：执行前先预写 `step=3, tool_call_id=tc_1, status=DISPATCHED` 到 SQLite/Postgres，并将 `idempotency_key` 透传给下游 API；下游根据该键实现「至多执行一次」并缓存结果。\n3. **不确定态人工介入**：对于外部不支持幂等键的高危工具，重启检测到 `DISPATCHED` 但无结果时，绝不盲目重试，而是将任务置为 `NEEDS_RECONCILIATION` 交由人工或对账查询确认。",
+    "followUps": [
+      "为什么很多团队最终选择自己写 300 行状态机，而不是直接把核心业务深度绑定在 LangGraph 或 CrewAI 上？",
+      "如果 Agent 在执行到第 12 步时你发现提示词有 bug，想从第 8 步修改上下文后分叉重跑（Time-Travel Debugging），你的 Checkpoint 数据结构需要怎么支持？"
+    ],
+    "pitfalls": [
+      "只保存了最终的 `messages` 列表，没有记录工具执行中（`DISPATCHED`）的中间状态，导致崩溃恢复时无法判断工具到底有没有跑过。",
+      "把所有错误一视同仁地重试，结果把参数校验错误或权限拒绝重试了 5 次白烧 Token。"
+    ],
+    "relatedNotes": ["2026-12-26-mini-agent-runtime-from-scratch"]
+  },
+  {
+    "id": "agent-05",
+    "category": "agent",
+    "frequency": "medium",
+    "question": "MCP（Model Context Protocol）解决了什么问题？在企业内部设计 Agent 工具接口（Tool Design）有哪些反直觉的最佳实践？",
+    "keyPoints": [
+      "MCP 统一了 Agent（Host/Client）与外部数据源/工具（Server）之间的发现、声明与调用协议，把 M×N 的定制胶水集成降为 M+N 的标准化对接。",
+      "好的 Tool Design 是面向大模型认知而不是面向传统 REST API 1:1 映射：应提供高内聚、语义自解释的「任务级粗粒度工具」，避免让模型连续拼装 6 个底层 CRUD 接口。",
+      "工具报错信息应是「可执行的修复引导（Actionable Error）」，例如告诉模型缺少哪个字段及合法枚举值，而不是返回裸的 `HTTP 500 Internal Server Error`。",
+      "严格控制同时暴露给模型的工具数量（通常建议单次聚焦在 5~15 个以内），超出时采用分层工具路由或按需加载，防止 Schema 占满上下文和选错工具。"
+    ],
+    "answer": "**核心结论**：MCP 是 AI 时代的「USB-C 接口协议」，它解决了工具生态的**连接标准化**问题，但**不会自动解决工具本身好不好用**的问题——真正决定 Agent 成功率的是面向模型设计的「人机工程学（ACI，Agent-Computer Interface）」。\n\n**Anthropic 风格 Tool Design 黄金法则**：\n1. **合并高频原子操作**：与其暴露 `list_users` + `get_user_id` + `get_orders_by_uid` 三个底层接口，不如封装一个 `search_user_orders(query)`，直接把多步脆弱拼装变成一步确定性代码。\n2. **防呆参数与清晰描述**：在字段 description 中给出明确格式示例（如 `YYYY-MM-DD`），优先使用 `enum` 收敛枚举值，避免使用容易混淆的绝对/相对路径或隐晦缩写。\n3. **控制返回体积与信噪比**：工具返回必须支持分页、字段裁剪和摘要模式，防止一次查询吐出 50KB 原始 JSON 瞬间撑爆上下文。\n4. **安全与权限最小化**：MCP Server 必须做严格的租户鉴权、路径白名单和只读/读写分离，绝不能信任模型传入的任意 SQL 或 Shell 参数。",
+    "followUps": [
+      "如果一个 MCP Server 被恶意网页或文档中的 Prompt Injection 诱导调用了敏感工具，架构上怎么防御？",
+      "同样一个功能，什么情况下应该做成 Tool（工具调用），什么情况下应该做成 Code Execution（让模型写代码执行）？"
+    ],
+    "pitfalls": [
+      "把公司现有的 80 个 Swagger/OpenAPI 接口直接一键转成 MCP Tools 全塞给模型，导致工具选择准确率暴跌且每轮白烧几万 Input Token。",
+      "工具执行失败只返回 `false` 或空字符串，导致模型反复用相同错误参数死循环重试。"
+    ],
+    "relatedNotes": ["2026-12-26-mini-agent-runtime-from-scratch", "2026-12-26-us-cn-frontier-labs-framework"]
+  },
+  {
+    "id": "eng-01",
+    "category": "ai-engineering",
+    "frequency": "high",
+    "question": "如何从零设计一套可落地的 LLM/Agent 评测体系（Evals）？离线 Eval、在线监控与 LLM-as-a-Judge 分别怎么配合？",
+    "keyPoints": [
+      "没有 Eval 就没有迭代：每次改 Prompt、换模型或调 RAG 参数，必须依靠自动化 Eval 防止「按下葫芦浮起瓢（Regression）」。",
+      "裁判金字塔：优先用确定性代码校验（JSON 合法性、工具调用参数、单元测试、正则断言）→ 其次用带明确 Rubric 的 LLM-as-a-Judge（需用人工标注集校准一致性）→ 最后用人工抽检覆盖高危与新奇样本。",
+      "LLM-as-a-Judge 常见偏置：位置偏置（偏爱先出现的答案）、长度偏置（偏爱更啰嗦的回答）、自我偏好（Claude 偏爱 Claude 输出）；需通过打乱顺序、成对对比、细粒度二元 Rubric 缓解。",
+      "评测飞轮：将线上用户差评、超时和幻觉 Bad Case 持续脱敏回流到离线黄金数据集（Golden Dataset），形成持续变强的回归护城河。"
+    ],
+    "answer": "**核心结论**：Eval 不是上线前跑一次的「期末考试」，而是 AI 工程里的**单元测试与持续集成（CI）**。优秀的团队把 50% 以上的迭代精力花在建好数据集和裁判上，而不是盲目玄学调 Prompt。\n\n**三层闭环架构**：\n1. **PR 级 Fast Eval（确定性 + 小规模核心集）**：30~50 条覆盖核心路径和历史回归 bug 的用例，几分钟内跑完，阻断明显退化。\n2. **周期性 Full Eval（分层测试集 + 多次采样）**：覆盖正常、边界、对抗注入和长程复杂任务；因为大模型有随机性，关键用例需跑 `pass@k` 或 `pass^k`（连续 k 次全成功）度量稳定性。\n3. **线上可观测与回流（Online Eval）**：记录全链路 Trace（Prompt、工具入参/出参、延迟、Token 成本），对线上流量按比例做异步抽检打分，将低分样本自动送入人工复核并沉淀为新的离线用例。",
+    "followUps": [
+      "`pass@k` 和 `pass^k` 在 Agent 评测中分别衡量什么能力？生产级企业 Agent 应该更看重哪一个？",
+      "如何量化验证你写的 LLM-as-a-Judge 本身是靠谱的？（提示：与人类专家标注的 Cohen's Kappa / F1 一致性）"
+    ],
+    "pitfalls": [
+      "让 LLM Judge 直接给出 1~10 分的笼统综合分，导致打分方差极大、不可复现（应拆解为具体可判定的二元或 1~5 分维度 Rubric）。",
+      "用训练集或已经调过无数遍的 10 个固定例子当作最终验收标准，产生严重过拟合。"
+    ],
+    "relatedNotes": ["2026-12-26-multi-agent-game-dynamic-ontology"]
+  },
+  {
+    "id": "eng-02",
+    "category": "ai-engineering",
+    "frequency": "high",
+    "question": "线上 Agent 服务如何做到高可用与可观测？请设计一套覆盖限流、降级、熔断与全链路 Tracing 的生产架构。",
+    "keyPoints": [
+      "AI 服务相比传统微服务的特殊痛点：上游 LLM API 延迟高且长尾抖动剧烈（P99 可达数十秒）、429/529 频繁、输出非确定性、单次请求成本差异可达百倍。",
+      "稳定性三件套：多供应商/多区域模型网关（Model Gateway + Fallback）、令牌桶/并发度限流与带抖动指数退避重试、单任务步数/时长/成本硬熔断。",
+      "可观测性核心：以 `trace_id` / `run_id` 串联每次 LLM 调用与工具调用形成树状 Span（兼容 OpenTelemetry / Langfuse / Arize），记录 TTFT、TPOT、Cache Hit Rate、Token 成本与工具错误码。",
+      "降级策略：主模型限流或超时自动切备选模型；复杂 Agent 链路不可用时降级到确定性 Workflow 或规则兜底。"
+    ],
+    "answer": "**核心结论**：把 LLM 当作一个**「极慢、偶尔发疯、随时限流且按字收费的外部远程依赖」**来设计容错架构，所有传统分布式系统的韧性模式在 AI 服务中都要加倍严格执行。\n\n**生产级架构要点**：\n1. **统一 Model Gateway**：屏蔽各家 SDK 差异，集中处理 API Key 轮询、健康检查、按任务等级路由（如复杂规划走旗舰模型，分类摘要走小模型）以及 429/5xx 自动切换备用通道。\n2. **分层超时与预算熔断**：区分连接超时、首字超时（TTFT Timeout）和总生成超时；同时在执行引擎层对每个 `run_id` 强制设定 `max_steps`、`max_wall_time` 和 `max_cost_usd` 三道硬闸。\n3. **全链路 Tracing 与成本归因**：每条 Span 必须采集完整输入输出哈希、Prompt 版本号、缓存命中 Token 数与工具耗时，确保线上任意一次诡异回答都能在 1 分钟内定位是「模型抽风」「检索漏召」还是「工具超时」。",
+    "followUps": [
+      "流式响应（SSE）已经向前端吐了一半内容，突然上游模型断开连接了，后端该怎么处理重试或优雅降级？",
+      "如何防止某个恶意或异常用户的请求触发无限工具循环，一夜之间把公司 API 额度刷爆？"
+    ],
+    "pitfalls": [
+      "在业务代码里到处硬编码调 OpenAI/Anthropic SDK，没有统一网关和熔断层，上游一抖动全站雪崩。",
+      "只记录最终回答不记录中间工具观测和 Prompt 版本，线上出 bug 完全无法复现。"
+    ],
+    "relatedNotes": ["2026-12-26-mini-agent-runtime-from-scratch"]
+  },
+  {
+    "id": "eng-03",
+    "category": "ai-engineering",
+    "frequency": "medium",
+    "question": "如何系统性评估和缓解大模型的幻觉（Hallucination）？静态知识图谱和动态本体（Dynamic Ontology）在其中扮演什么角色？",
+    "keyPoints": [
+      "幻觉分为两类：知识型幻觉（编造不存在的事实或参数）与忠实度幻觉（违背给定上下文或工具返回结果胡乱推理）。",
+      "工程治理四层防线：源头接地（Grounding：RAG + 强制引用原始片段）、约束解码（Structured Output / JSON Schema）、推理验证（工具验算 / 独立 Verifier）、拒答校准（允许模型在证据不足时输出「未知」）。",
+      "静态知识图谱擅长提供高精度确定性关系约束，但在业务概念快速变化时会迅速过时；动态本体通过分离 TBox/ABox、证据溯源与在线冲突消解，持续吸收新概念同时守住逻辑一致性底线。",
+      "神经符号混合（LLM 语义抽取 + 确定性规则/本体约束校验）是目前高可靠企业决策系统的核心演进方向。"
+    ],
+    "answer": "**核心结论**：幻觉是自回归概率采样的固有副产品，不可能靠一句「请你不要编造」消除；工程上只能通过**「外部证据接地 + 确定性符号校验 + 拒答机制」**将其压到业务可接受阈值。\n\n**动态本体与神经符号校验的价值**：\n1. **解决上下文无约束推理**：在金融、供应链或情报分析中，仅靠向量相似召回的文本碎片无法表达「互斥关系」「基数约束」和「时态有效性」。\n2. **逻辑护栏**：当 Agent 从新文档抽取出一条事实或提出一个推理结论时，先经过动态本体的 TBox 约束校验（例如检查上下位继承是否成环、时间区间是否冲突、数值口径是否一致），硬冲突直接拦截打回，软冲突附带置信度与来源证据链入库。\n3. **可追溯性**：每一条进入决策上下文的知识都绑定 Provenance（出处 + 时间 + 置信度），把「黑盒盲信模型」变成「白盒可审计推理」。",
+    "followUps": [
+      "为什么强迫模型在任何情况下都必须给出答案，反而会大幅拉高幻觉率？如何在 Prompt 和 Eval 中奖励「诚实拒答」？",
+      "动态本体在持续演化中，如何防止 LLM 不断造出近义词新类导致「本体膨胀（Ontology Bloat）」？"
+    ],
+    "pitfalls": [
+      "以为把 `temperature` 调成 `0` 就能彻底消除幻觉（实际上只能降低采样随机性，无法解决模型知识缺失或逻辑错误）。",
+      "构建静态知识图谱时只关注一次性导入，没有设计增量更新与冲突消解机制，上线几个月后沦为僵尸库。"
+    ],
+    "relatedNotes": ["2026-12-26-multi-agent-game-dynamic-ontology"]
+  },
+  {
+    "id": "eng-04",
+    "category": "ai-engineering",
+    "frequency": "medium",
+    "question": "在真实商业落地中，如何计算长程 Agent 的单位任务成本（TCO）？闭源前沿模型与自部署开源模型如何做混合路由？",
+    "keyPoints": [
+      "不能只看官方 $/1M Tokens 单价表，真正指标是「单位成功任务成本（Cost per Successful Task）」= 单次平均 Token 成本 / 任务一次成功率 + 重试与人工兜底成本。",
+      "开源自部署存在显著隐性工程税：GPU 闲置率（波峰波谷）、推理引擎调优（vLLM/SGLang）、模型量化掉点、以及推理模型长思维链带来的额外输出 Token 与延迟。",
+      "最佳实践是混合路由（Hybrid Routing）：高难度规划/复杂工具纠错走闭源前沿或最强推理模型；高并发结构化抽取、分类、摘要、代码补全走低价/私有化开源模型（DeepSeek/Qwen），并配合 Prompt Caching。",
+      "建立模型无关的抽象层与统一 Eval 基准，每隔 3 个月重评闭源/开源性价比拐点，避免厂商锁定。"
+    ],
+    "answer": "**核心结论**：技术选型切忌「单价幻觉」。在 20+ 步长程任务中，如果便宜模型因为工具调用出错多跑 8 轮重试、或者最终成功率只有 60%，其**有效任务总成本（TCO）和用户体验往往反而劣于单价更贵的旗舰模型**。\n\n**量化建模与混合路由策略**：\n1. **算清全口径 TCO**：\n   - API 侧：`(Input_uncached × P_in + Input_cached × P_cache + Output_reasoning × P_out) × (1 / Success_Rate)`。\n   - 自部署侧：额外摊入 GPU 租赁折旧、峰值冗余容量（通常平均利用率仅 30%~45%）与推理运维人力成本。\n2. **按角色分层路由**：\n   - **Planner / Complex Debugger**：使用工具遵循度和长程稳定性最高的旗舰模型。\n   - **Worker / Summarizer / Extractor**：使用高性价比开源模型（如 DeepSeek / Qwen）或轻量模型。\n   - **Escalation（失败升级）**：默认先走经济模型，若校验器发现连续 2 次失败或置信度低，自动升级到旗舰模型接管，兼顾成本与成功率。",
+    "followUps": [
+      "在私有化部署场景下（数据不能出内网），如何通过量化（FP8/AWQ）与投机解码在不明显掉点的前提下把硬件成本打下来？",
+      "如果某天开源新模型发布宣称「超越 Claude/GPT」，你会用哪 3 个内部实测步骤来验证是否值得切换生产流量？"
+    ],
+    "pitfalls": [
+      "只拿开源模型和闭源模型的百万 Token 标价做除法，就得出「成本降低 90%」的拍脑袋结论。",
+      "自建 GPU 集群时按 100% 满载利用率核算成本，忽略了真实业务的潮汐流量和高峰扩容压力。"
+    ],
+    "relatedNotes": ["2026-12-26-us-cn-frontier-labs-framework"]
+  }
+]

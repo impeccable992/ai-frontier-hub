@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Astro / Vercel generated files
+.astro/
+.vercel/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Superpowers internal working directory
+.superpowers/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log

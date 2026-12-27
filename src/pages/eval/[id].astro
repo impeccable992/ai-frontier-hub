@@ -1,0 +1,37 @@
+---
+import { EvalWorkbench } from '../../components/EvalWorkbench';
+import challengesRaw from '../../data/challenges.json';
+import profileRaw from '../../data/profile.json';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import type { Challenge, ProfileData } from '../../lib/types';
+
+export function getStaticPaths() {
+  const challenges = challengesRaw as Challenge[];
+  return challenges.map((challenge) => ({
+    params: { id: challenge.id },
+    props: { challenge },
+  }));
+}
+
+interface Props {
+  challenge: Challenge;
+}
+
+const { challenge } = Astro.props;
+const profile = profileRaw as ProfileData;
+const archivedRecords = profile.records.filter(
+  (record) => record.challengeId === challenge.id
+);
+---
+
+<BaseLayout
+  title={challenge.title}
+  description={challenge.scenario}
+  currentPath="/eval"
+>
+  <EvalWorkbench
+    client:load
+    challenge={challenge}
+    archivedRecords={archivedRecords}
+  />
+</BaseLayout>

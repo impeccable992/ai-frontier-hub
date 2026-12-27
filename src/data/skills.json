@@ -1,0 +1,222 @@
+[
+  {
+    "id": "coding-l1-python-async",
+    "dimension": "coding",
+    "level": 1,
+    "title": "Python 异步并发与类型工程基石",
+    "description": "扎实掌握 asyncio 事件循环、TaskGroup/Semaphore 并发控流、结构化类型标注（Pydantic / TypedDict / Protocol）与依赖注入，为构建可测 Agent 引擎打牢代码底座。",
+    "status": "mastered",
+    "linkedChallenges": ["code-mini-agent-runtime-03"],
+    "linkedNotes": ["2026-12-26-mini-agent-runtime-from-scratch"],
+    "linkedInterviews": ["py-01", "py-02"]
+  },
+  {
+    "id": "coding-l2-structured-tool-loop",
+    "dimension": "coding",
+    "level": 2,
+    "title": "脱离框架手写 Tool-Use 与 ReAct 执行循环",
+    "description": "不依赖 LangGraph/Dify，独立实现 JSON Schema 工具注册、并发工具分发、输出截断保护与步数/预算熔断机制。",
+    "status": "learning",
+    "linkedChallenges": ["code-mini-agent-runtime-03"],
+    "linkedNotes": ["2026-12-26-mini-agent-runtime-from-scratch"],
+    "linkedInterviews": ["agent-01", "py-03"]
+  },
+  {
+    "id": "coding-l3-checkpoint-recovery",
+    "dimension": "coding",
+    "level": 3,
+    "title": "Agent 状态持久化与幂等断点恢复",
+    "description": "从零实现步骤级 Checkpoint 落盘、瞬态错误指数退避重试、幂等键防重复副作用，以及零 API 成本的确定性回放单测。",
+    "status": "todo",
+    "linkedChallenges": ["code-mini-agent-runtime-03"],
+    "linkedNotes": ["2026-12-26-mini-agent-runtime-from-scratch"],
+    "linkedInterviews": ["agent-04", "eng-02"]
+  },
+  {
+    "id": "coding-l4-from-scratch-retrieval-inference",
+    "dimension": "coding",
+    "level": 4,
+    "title": "From-Scratch 混合检索与轻量推理管线",
+    "description": "参考 ai-engineering-from-scratch 思路，手写 BM25 + 向量 RRF 融合检索、Streaming SSE 解析器与上下文压缩器，理解每一毫秒延迟来源。",
+    "status": "todo",
+    "linkedChallenges": ["code-mini-agent-runtime-03"],
+    "linkedNotes": ["2026-12-26-mini-agent-runtime-from-scratch"],
+    "linkedInterviews": ["llm-03", "eng-01"]
+  },
+  {
+    "id": "coding-l5-deterministic-sim-kernel",
+    "dimension": "coding",
+    "level": 5,
+    "title": "高并发确定性仿真内核与性能剖析",
+    "description": "熟练使用 cProfile/py-spy/tracemalloc 定位异步协程与序列化瓶颈，构建支持百级智能体并发推演与毫秒级快照的仿真执行内核。",
+    "status": "todo",
+    "linkedChallenges": ["code-mini-agent-runtime-03", "arch-multi-agent-game-01"],
+    "linkedNotes": ["2026-12-26-mini-agent-runtime-from-scratch"],
+    "linkedInterviews": ["py-04"]
+  },
+  {
+    "id": "arch-l1-workflow-vs-agent",
+    "dimension": "architecture",
+    "level": 1,
+    "title": "Workflow 与 Autonomous Agent 边界判定",
+    "description": "理解确定性编排（Prompt Chaining / Routing / Parallelization）与开放式 Agent 循环的适用场景，避免过度设计或盲目全自主化。",
+    "status": "mastered",
+    "linkedChallenges": ["arch-multi-agent-game-01"],
+    "linkedNotes": ["2026-12-26-us-cn-frontier-labs-framework"],
+    "linkedInterviews": ["agent-01"]
+  },
+  {
+    "id": "arch-l2-context-engineering",
+    "dimension": "architecture",
+    "level": 2,
+    "title": "生产级 Context Engineering 与缓存架构",
+    "description": "掌握上下文窗口预算管理、Prompt Caching 前缀稳定性设计、Subagent 上下文隔离与长程记忆摘要压缩策略。",
+    "status": "learning",
+    "linkedChallenges": ["arch-multi-agent-game-01", "frontier-anthropic-vs-cn-oss-05"],
+    "linkedNotes": ["2026-12-26-us-cn-frontier-labs-framework", "2026-12-26-mini-agent-runtime-from-scratch"],
+    "linkedInterviews": ["agent-02", "llm-02"]
+  },
+  {
+    "id": "arch-l3-event-sourced-orchestration",
+    "dimension": "architecture",
+    "level": 3,
+    "title": "事件溯源驱动的多智能体编排与回滚",
+    "description": "设计基于 Event Log + Snapshot 的有状态仿真编排系统，支持同步回合屏障、限流背压、任意回合回滚与分叉推演。",
+    "status": "todo",
+    "linkedChallenges": ["arch-multi-agent-game-01"],
+    "linkedNotes": ["2026-12-26-multi-agent-game-dynamic-ontology"],
+    "linkedInterviews": ["agent-03", "agent-04"]
+  },
+  {
+    "id": "arch-l4-dynamic-ontology-engine",
+    "dimension": "architecture",
+    "level": 4,
+    "title": "动态本体在线演化与冲突消解架构",
+    "description": "分离 TBox/ABox 与双时态建模，设计支持灰度 Shadow 验证、Schema 多版本兼容与防本体膨胀的增量演化引擎。",
+    "status": "todo",
+    "linkedChallenges": ["arch-dynamic-ontology-02"],
+    "linkedNotes": ["2026-12-26-multi-agent-game-dynamic-ontology"],
+    "linkedInterviews": ["eng-03"]
+  },
+  {
+    "id": "arch-l5-multi-model-gateway-observability",
+    "dimension": "architecture",
+    "level": 5,
+    "title": "多模型混合路由网关与全链路可观测性",
+    "description": "构建跨闭源/开源模型的统一路由网关、故障升级（Escalation）、Token 成本归因与 OpenTelemetry 级 Trace 追踪体系。",
+    "status": "todo",
+    "linkedChallenges": ["arch-multi-agent-game-01", "frontier-anthropic-vs-cn-oss-05"],
+    "linkedNotes": ["2026-12-26-us-cn-frontier-labs-framework"],
+    "linkedInterviews": ["eng-02", "eng-04"]
+  },
+  {
+    "id": "domain-l1-agent-primitives",
+    "dimension": "domain",
+    "level": 1,
+    "title": "单智能体记忆、规划与工具协议（MCP）",
+    "description": "理解工作记忆/情景记忆/语义记忆分层、MCP 工具协议设计原则与防工具描述污染的工程实践。",
+    "status": "mastered",
+    "linkedChallenges": ["domain-multi-agent-eval-04"],
+    "linkedNotes": ["2026-12-26-mini-agent-runtime-from-scratch"],
+    "linkedInterviews": ["agent-02", "agent-05"]
+  },
+  {
+    "id": "domain-l2-multi-agent-protocols",
+    "dimension": "domain",
+    "level": 2,
+    "title": "多智能体协作与博弈通信协议",
+    "description": "掌握 Orchestrator-Worker、黑板模式、拍卖/议价/结盟协议与信息不对称下的私有状态隔离设计。",
+    "status": "mastered",
+    "linkedChallenges": ["arch-multi-agent-game-01", "domain-multi-agent-eval-04"],
+    "linkedNotes": ["2026-12-26-multi-agent-game-dynamic-ontology"],
+    "linkedInterviews": ["agent-03"]
+  },
+  {
+    "id": "domain-l3-game-theory-equilibrium",
+    "dimension": "domain",
+    "level": 3,
+    "title": "多智能体博弈均衡分析与机制设计",
+    "description": "将纳什均衡、帕累托效率、激励相容与声誉惩罚机制融入 LLM Agent 博弈系统，抑制合谋、搭便车与策略震荡。",
+    "status": "learning",
+    "linkedChallenges": ["domain-multi-agent-eval-04"],
+    "linkedNotes": ["2026-12-26-multi-agent-game-dynamic-ontology"],
+    "linkedInterviews": ["agent-03"]
+  },
+  {
+    "id": "domain-l4-dynamic-ontology-reasoning",
+    "dimension": "domain",
+    "level": 4,
+    "title": "动态本体建模与神经符号混合推理",
+    "description": "结合 LLM 语义抽取与确定性规则/本体约束（SHACL/逻辑校验），实现高可靠性的增量概念演化与反事实推理。",
+    "status": "learning",
+    "linkedChallenges": ["arch-dynamic-ontology-02"],
+    "linkedNotes": ["2026-12-26-multi-agent-game-dynamic-ontology"],
+    "linkedInterviews": ["eng-03"]
+  },
+  {
+    "id": "domain-l5-multi-agent-eval-harness",
+    "dimension": "domain",
+    "level": 5,
+    "title": "多智能体博弈离线 Eval 与幻觉传播评测",
+    "description": "设计覆盖均衡收敛性、跨智能体幻觉级联传播、锚点对手对照与统计方差控制的自动化 Eval 基准与发布门禁。",
+    "status": "todo",
+    "linkedChallenges": ["domain-multi-agent-eval-04"],
+    "linkedNotes": ["2026-12-26-multi-agent-game-dynamic-ontology"],
+    "linkedInterviews": ["eng-03", "eng-04"]
+  },
+  {
+    "id": "frontier-l1-primary-sources",
+    "dimension": "frontier",
+    "level": 1,
+    "title": "中美一线实验室一手信源追踪体系",
+    "description": "建立覆盖 Anthropic、OpenAI、Meta、DeepMind、DeepSeek、Qwen、Seed、智谱、Kimi 的一手博客/论文/发布追踪习惯，拒绝二手营销焦虑。",
+    "status": "mastered",
+    "linkedChallenges": ["frontier-anthropic-vs-cn-oss-05"],
+    "linkedNotes": ["2026-12-26-us-cn-frontier-labs-framework"],
+    "linkedInterviews": ["llm-01"]
+  },
+  {
+    "id": "frontier-l2-reasoning-scaling-paradigm",
+    "dimension": "frontier",
+    "level": 2,
+    "title": "Test-Time Compute 与 RL 推理范式洞察",
+    "description": "准确理解预训练 Scaling、Post-training RL（GRPO/可验证奖励）与推理时算力扩展的技术路线差异及其对 Agent 任务的影响。",
+    "status": "mastered",
+    "linkedChallenges": ["frontier-anthropic-vs-cn-oss-05"],
+    "linkedNotes": ["2026-12-26-us-cn-frontier-labs-framework"],
+    "linkedInterviews": ["llm-04", "llm-05"]
+  },
+  {
+    "id": "frontier-l3-unit-economics-routing",
+    "dimension": "frontier",
+    "level": 3,
+    "title": "模型选型 TCO 经济学与闭源/开源拐点判断",
+    "description": "穿透 Token 单价表，综合评估长程成功率、思维链膨胀、Prompt Caching 与自部署运维税，做出高质量架构选型决策。",
+    "status": "learning",
+    "linkedChallenges": ["frontier-anthropic-vs-cn-oss-05"],
+    "linkedNotes": ["2026-12-26-us-cn-frontier-labs-framework"],
+    "linkedInterviews": ["llm-02", "eng-04"]
+  },
+  {
+    "id": "frontier-l4-recursive-self-improvement",
+    "dimension": "frontier",
+    "level": 4,
+    "title": "递归自我改进与 AI 研发自动化临界点研判",
+    "description": "批判性拆解 2027 递归自我改进（RSI）信号与噪声，设计可观测的工程指标（如自主代码提交合并率、端到端实验闭环率）验证真实进展。",
+    "status": "todo",
+    "linkedChallenges": ["frontier-anthropic-vs-cn-oss-05"],
+    "linkedNotes": ["2026-12-26-meta-openai-2027-self-improvement"],
+    "linkedInterviews": ["llm-05"]
+  },
+  {
+    "id": "frontier-l5-calibrated-forecasting",
+    "dimension": "frontier",
+    "level": 5,
+    "title": "可证伪技术预测与长期认知校准",
+    "description": "持续记录带置信度与复盘日期的技术判断，定期做 Brier Score 级回溯复盘，形成高信噪比的个人前沿技术直觉。",
+    "status": "todo",
+    "linkedChallenges": ["frontier-anthropic-vs-cn-oss-05"],
+    "linkedNotes": ["2026-12-26-meta-openai-2027-self-improvement", "2026-12-26-us-cn-frontier-labs-framework"],
+    "linkedInterviews": ["eng-04"]
+  }
+]

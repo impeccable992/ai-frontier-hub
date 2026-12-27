@@ -1,0 +1,33 @@
+{
+  "name": "ai-frontier-hub",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "个人 AI 前沿情报库、数字知识花园与交互式能力评测平台",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "sniff": "node scripts/sniff.mjs",
+    "new:note": "node scripts/new-note.mjs"
+  },
+  "dependencies": {
+    "@astrojs/react": "^4.2.1",
+    "@astrojs/vercel": "^8.2.11",
+    "@tailwindcss/vite": "^4.1.0",
+    "astro": "^5.7.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "tailwindcss": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.1.0"
+  }
+}

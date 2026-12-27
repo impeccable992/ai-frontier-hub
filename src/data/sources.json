@@ -1,0 +1,118 @@
+[
+  {
+    "id": "anthropic-engineering",
+    "name": "Anthropic Engineering Blog",
+    "lab": "Anthropic",
+    "type": "blog",
+    "url": "https://www.anthropic.com/engineering",
+    "track": "architecture",
+    "priority": "core",
+    "description": "Agent 工程范式、Context Engineering、多智能体研究系统与 Eval 实践的一手核心信源。"
+  },
+  {
+    "id": "openai-news",
+    "name": "OpenAI Research & News",
+    "lab": "OpenAI",
+    "type": "rss",
+    "url": "https://openai.com/news/",
+    "feedUrl": "https://openai.com/news/rss.xml",
+    "track": "frontier",
+    "priority": "core",
+    "description": "追踪 OpenAI 前沿推理模型、Agent 产品路线图与安全/自我改进研究动态。"
+  },
+  {
+    "id": "meta-ai-blog",
+    "name": "Meta AI Research",
+    "lab": "Meta",
+    "type": "blog",
+    "url": "https://ai.meta.com/blog/",
+    "track": "frontier",
+    "priority": "core",
+    "description": "追踪 Llama 开源生态、世界模型与 Meta 超级智能研究方向的一手博客。"
+  },
+  {
+    "id": "google-deepmind",
+    "name": "Google DeepMind Blog",
+    "lab": "DeepMind",
+    "type": "rss",
+    "url": "https://deepmind.google/discover/blog/",
+    "feedUrl": "https://deepmind.google/blog/rss.xml",
+    "track": "frontier",
+    "priority": "core",
+    "description": "追踪 Gemini、AlphaProof/AlphaEvolve、长上下文与强化学习推理突破。"
+  },
+  {
+    "id": "deepseek-github",
+    "name": "DeepSeek GitHub Releases",
+    "lab": "DeepSeek",
+    "type": "github-releases",
+    "url": "https://github.com/deepseek-ai",
+    "feedUrl": "https://github.com/deepseek-ai/DeepSeek-R1/releases.atom",
+    "track": "frontier",
+    "priority": "core",
+    "description": "追踪 DeepSeek 模型权重、技术报告、MLA/MoE 底层架构与推理基础设施开源发布。"
+  },
+  {
+    "id": "qwen-blog",
+    "name": "Qwen Official Blog",
+    "lab": "Qwen",
+    "type": "blog",
+    "url": "https://qwenlm.github.io/blog/",
+    "feedUrl": "https://qwenlm.github.io/blog/index.xml",
+    "track": "frontier",
+    "priority": "core",
+    "description": "追踪通义千问全尺寸开源模型、Qwen-Agent、Coding 与多模态推理演进。"
+  },
+  {
+    "id": "bytedance-seed",
+    "name": "ByteDance Seed Research",
+    "lab": "Seed",
+    "type": "blog",
+    "url": "https://seed.bytedance.com/en/blog",
+    "track": "frontier",
+    "priority": "core",
+    "description": "追踪字节跳动 Seed 团队在推理 RL、长程 Agent 与多模态基础模型的一手论文与技术报告。"
+  },
+  {
+    "id": "zhipu-glm",
+    "name": "Zhipu AI (智谱) GLM Research",
+    "lab": "智谱",
+    "type": "github-releases",
+    "url": "https://github.com/THUDM",
+    "track": "domain",
+    "priority": "core",
+    "description": "追踪智谱 GLM 系列模型、AutoGLM 与 GUI/Computer-Use Agent 工程实践。"
+  },
+  {
+    "id": "kimi-moonshot",
+    "name": "Kimi / Moonshot AI Technical Reports",
+    "lab": "Kimi",
+    "type": "github-releases",
+    "url": "https://github.com/MoonshotAI",
+    "track": "frontier",
+    "priority": "core",
+    "description": "追踪月之暗面 Kimi 长上下文架构、强化学习推理与 Kimi K2 开源 Agent 能力。"
+  },
+  {
+    "id": "simon-willison",
+    "name": "Simon Willison's Weblog",
+    "lab": "独立研究者",
+    "type": "atom",
+    "url": "https://simonwillison.net/",
+    "feedUrl": "https://simonwillison.net/atom/everything/",
+    "track": "coding",
+    "priority": "watch",
+    "description": "高信噪比 AI 工程实测、工具链评测与 LLM 安全边界剖析。"
+  },
+  {
+    "id": "lilian-weng",
+    "name": "Lil'Log (Lilian Weng)",
+    "lab": "独立研究者",
+    "type": "rss",
+    "url": "https://lilianweng.github.io/",
+    "feedUrl": "https://lilianweng.github.io/index.xml",
+    "track": "domain",
+    "priority": "watch",
+    "description": "系统性深度综述标杆，覆盖 LLM Agent、Reward Hacking、Hallucination 与推理范式。"
+  }
+]

@@ -1,0 +1,77 @@
+---
+import { getCollection } from 'astro:content';
+import { GardenExplorer, type GardenNoteItem } from '../../components/GardenExplorer';
+import inboxRaw from '../../data/inbox.json';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import type { InboxItem } from '../../lib/types';
+
+const allNotes = (await getCollection('notes')).sort((a, b) =>
+  b.data.date.localeCompare(a.data.date)
+);
+
+const serializedNotes: GardenNoteItem[] = allNotes.map((entry) => ({
+  id: entry.id,
+  title: entry.data.title,
+  date: entry.data.date,
+  type: entry.data.type,
+  maturity: entry.data.maturity,
+  track: entry.data.track,
+  labs: entry.data.labs,
+  tags: entry.data.tags,
+  summary: entry.data.summary,
+  sourceUrl: entry.data.sourceUrl,
+  published: entry.data.published,
+  relatedSkills: entry.data.relatedSkills ?? [],
+  body: entry.body ?? '',
+}));
+
+const inboxItems = inboxRaw as InboxItem[];
+
+const seedlingCount = serializedNotes.filter((n) => n.maturity === 'seedling').length;
+const buddingCount = serializedNotes.filter((n) => n.maturity === 'budding').length;
+const evergreenCount = serializedNotes.filter((n) => n.maturity === 'evergreen').length;
+---
+
+<BaseLayout
+  title="情报与知识花园"
+  description="中美一线 AI 实验室一手情报、技术拆解与常青数字知识花园，支持多维筛选与前沿嗅探收件箱"
+  currentPath="/garden"
+>
+  <div class="space-y-6">
+    <!-- Page Header -->
+    <section class="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)] pb-5">
+      <div class="max-w-2xl">
+        <div class="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+          <span>数字知识花园</span>
+          <span aria-hidden="true" class="text-[var(--border-strong)]">·</span>
+          <span class="tabular-nums">共 {serializedNotes.length} 篇沉淀</span>
+        </div>
+        <h1 class="mt-2.5 text-2xl font-semibold tracking-tight text-[var(--text)] sm:text-[28px]">
+          前沿情报与数字知识花园
+        </h1>
+        <p class="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+          从一手信源的「🌱 观察」出发，经由白盒代码与架构的「🌿 拆解」，最终打磨为可对外发布的「🌳 沉淀」常青长文。
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="tabular-nums rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[var(--text-secondary)]">
+          🌱 观察 {seedlingCount}
+        </span>
+        <span class="tabular-nums rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[var(--text-secondary)]">
+          🌿 拆解 {buddingCount}
+        </span>
+        <span class="tabular-nums rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[var(--text-secondary)]">
+          🌳 沉淀 {evergreenCount}
+        </span>
+      </div>
+    </section>
+
+    <GardenExplorer
+      client:load
+      notes={serializedNotes}
+      inboxItems={inboxItems}
+      githubActionsUrl="/plan#sniffer-workflow"
+    />
+  </div>
+</BaseLayout>

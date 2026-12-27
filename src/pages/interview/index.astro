@@ -1,0 +1,52 @@
+---
+import { getCollection } from 'astro:content';
+import { InterviewBank } from '../../components/InterviewBank';
+import interviewRaw from '../../data/interview.json';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import type { InterviewItem } from '../../lib/types';
+
+const items = interviewRaw as InterviewItem[];
+const notes = await getCollection('notes');
+
+const noteTitleMap: Record<string, string> = {};
+for (const entry of notes) {
+  noteTitleMap[entry.id] = entry.data.title;
+}
+
+const highFreqCount = items.filter((item) => item.frequency === 'high').length;
+---
+
+<BaseLayout
+  title="面试八股与闪卡自测"
+  description="覆盖 Python 工程、LLM 底层原理、Agent 架构与 AI 应用落地的高频面试闪卡题库"
+  currentPath="/interview"
+>
+  <div class="space-y-6">
+    <section class="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)] pb-5">
+      <div class="max-w-2xl">
+        <div class="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+          <span>主动回忆闪卡题库</span>
+          <span aria-hidden="true" class="text-[var(--border-strong)]">·</span>
+          <span class="tabular-nums">共 {items.length} 道精选深题</span>
+        </div>
+        <h1 class="mt-2.5 text-2xl font-semibold tracking-tight text-[var(--text)] sm:text-[28px]">
+          AI 工程与架构面试闪卡库
+        </h1>
+        <p class="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+          先在脑中口述核心得分点，再展开核对解析、面试官连环追问与常见避坑点，拒绝只看不练的「假熟练」。
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="tabular-nums rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[var(--text-secondary)]">
+          高频必考 {highFreqCount} 题
+        </span>
+        <span class="tabular-nums rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[var(--text-secondary)]">
+          4 大技术模块
+        </span>
+      </div>
+    </section>
+
+    <InterviewBank client:load items={items} noteTitleMap={noteTitleMap} />
+  </div>
+</BaseLayout>

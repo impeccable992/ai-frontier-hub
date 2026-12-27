@@ -1,0 +1,22 @@
+[
+  {
+    "id": "pred-2026-12-26-oss-agent-parity",
+    "date": "2026-12-26",
+    "topic": "国产开源模型长程 Agent 能力拐点",
+    "labs": ["DeepSeek", "Qwen", "Kimi", "Anthropic"],
+    "claim": "到 2027 年 6 月底前，至少有一个国产开源模型（DeepSeek / Qwen / Kimi 之一）在 20+ 步复杂工具调用与自主代码修复基准上的端到端成功率达到同期 Anthropic 旗舰模型的 92% 以上，且单位成功任务成本低于闭源方案的 35%。",
+    "confidence": 68,
+    "reviewDate": "2027-06-30",
+    "status": "open"
+  },
+  {
+    "id": "pred-2026-12-26-rsi-engineering-boundary",
+    "date": "2026-12-26",
+    "topic": "2027 递归自我改进（RSI）的工程真实边界",
+    "labs": ["OpenAI", "Meta", "Anthropic", "DeepMind"],
+    "claim": "到 2027 年底，一线实验室将在「可自动验证的局部研发闭环」（如 Kernel 优化、训练超参搜索、单元测试与评测数据合成）实现高比例自主迭代，但端到端架构范式创新仍强依赖人类研究员的问题定义与实验品味，不会出现脱离人类干预的完全自主算法奇点。",
+    "confidence": 75,
+    "reviewDate": "2027-12-31",
+    "status": "open"
+  }
+]

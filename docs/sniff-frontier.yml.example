@@ -1,0 +1,39 @@
+name: 前沿情报自动嗅探
+
+on:
+  # 支持在 GitHub Actions 页面随时一键手动触发
+  workflow_dispatch:
+  # 可选：每周一北京时间 09:00（UTC 01:00）自动嗅探一次；如需暂停可注释下面两行
+  schedule:
+    - cron: '0 1 * * 1'
+
+permissions:
+  contents: write
+
+jobs:
+  sniff-frontier:
+    name: 嗅探中美 AI 实验室一手信源
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出仓库代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Node.js 24 运行环境
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: 执行前沿信源嗅探脚本
+        run: npm run sniff
+
+      - name: 检查并提交收件箱增量更新
+        run: |
+          if git diff --quiet src/data/inbox.json; then
+            echo "本次嗅探未发现新的前沿条目，无需提交。"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/data/inbox.json
+          git commit -m "chore(inbox): 自动嗅探更新前沿情报收件箱"
+          git push
